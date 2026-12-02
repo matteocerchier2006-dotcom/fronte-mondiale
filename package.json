@@ -6,7 +6,8 @@
   "scripts": {
     "build": "DIST=. node src/build.js",
     "build:artifact": "OUT=artifact.html node src/build.js",
-    "test": "node test/feat.js && node test/allsim.js"
+    "test": "node test/feat.js && node test/allsim.js",
+    "test:bilanciamento": "node test/passivo.js"
   },
   "devDependencies": {
     "@fontsource/saira": "^5",

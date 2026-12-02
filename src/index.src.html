@@ -151,7 +151,8 @@ p{margin:0;opacity:.85}.hint{font-size:13px;opacity:.7}
 
 <div class="ov" id="ovEnd"><div class="card">
   <h2 id="eT">Vittoria</h2><p id="eP"></p>
-  <div class="seg"><button id="eMenu">Menu</button><button class="pri" id="eNew">Nuova partita</button></div>
+  <button class="pri" id="eCont" hidden>Continua a giocare</button>
+  <div class="seg"><button id="eMenu">Menu</button><button id="eNew">Nuova partita</button></div>
 </div></div>
 
 <script>
@@ -172,7 +173,9 @@ let sel=-1,selShip=0,actSig='';const esc=t=>String(t).replace(/[&<>"']/g,c=>'&#'
 let g=null,M=null,off=null,octx=null,img=null,view={z:3,x:0,y:0},speed=1,paused=true,pick=-1,endShown=false;
 
 function show(id){for(const o of document.querySelectorAll('.ov'))o.classList.toggle('on',o.id===id);paused=!!id||!g||g.phase!=='play'}
-let tT=0;function toast(m){if(!m)return;const t=$('toast');t.textContent=m;t.classList.add('on');clearTimeout(tT);tT=setTimeout(()=>t.classList.remove('on'),2200)}
+let tT=0,tQ=[],tBusy=false;
+function toast(m){if(!m)return;if(tQ.length>=4)tQ.shift();tQ.push(m);if(!tBusy)nextToast()}
+function nextToast(){const t=$('toast');if(!tQ.length){tBusy=false;t.classList.remove('on');return}tBusy=true;t.textContent=tQ.shift();t.classList.add('on');clearTimeout(tT);tT=setTimeout(nextToast,tQ.length?1500:2200)}
 function seg(el,opts,key){el.innerHTML='';for(const[v,l]of opts){const b=document.createElement('button');b.textContent=l;b.setAttribute('aria-pressed',set[key]===v);
   b.onclick=()=>{set[key]=v;for(const x of el.children)x.setAttribute('aria-pressed',x===b)};el.appendChild(b)}}
 
@@ -187,12 +190,15 @@ function px(c){const o=g.owner[c],i=c*4,d=img.data,t=M.ter[c],hatch=((c%M.W)+((c
   d[i]=col[0];d[i+1]=col[1];d[i+2]=col[2];d[i+3]=255}
 function initCanvas(){off=document.createElement('canvas');off.width=M.W;off.height=M.H;octx=off.getContext('2d');img=octx.createImageData(M.W,M.H);
   for(let c=0;c<M.N;c++)px(c);octx.putImageData(img,0,0);g.dirty.length=0}
-function flush(){let x0=1e9,y0=1e9,x1=-1,y1=-1;
-  for(const c of g.dirty){px(c);for(let k=0;k<4;k++){const n=M.nb[c*4+k];if(n>=0)px(n)}const x=c%M.W,y=(c/M.W)|0;if(x<x0)x0=x;if(x>x1)x1=x;if(y<y0)y0=y;if(y>y1)y1=y}
-  g.dirty.length=0;x0=Math.max(0,x0-1);y0=Math.max(0,y0-1);x1=Math.min(M.W-1,x1+1);y1=Math.min(M.H-1,y1+1);
-  octx.putImageData(img,0,0,x0,y0,x1-x0+1,y1-y0+1)}
+// aggiorna solo i riquadri 64×64 della mappa che sono cambiati (non un unico rettangolo che può coprire mezzo mondo)
+const TILE=64;
+function flush(){const tw=Math.ceil(M.W/TILE),tiles=new Set();
+  for(const c of g.dirty){px(c);for(let k=0;k<4;k++){const n=M.nb[c*4+k];if(n>=0)px(n)}const x=c%M.W,y=(c/M.W)|0;
+    tiles.add(((y/TILE)|0)*tw+((x/TILE)|0));if(x%TILE===0||x%TILE===TILE-1||y%TILE===0||y%TILE===TILE-1){for(const[dx,dy]of[[-1,0],[1,0],[0,-1],[0,1]]){const xx=(x+dx+M.W)%M.W,yy=y+dy;if(yy>=0&&yy<M.H)tiles.add(((yy/TILE)|0)*tw+((xx/TILE)|0))}}}
+  g.dirty.length=0;
+  for(const t of tiles){const tx=(t%tw)*TILE,ty=((t/tw)|0)*TILE;octx.putImageData(img,0,0,tx,ty,Math.min(TILE,M.W-tx),Math.min(TILE,M.H-ty))}}
 function resize(){const d=devicePixelRatio||1;cv.width=innerWidth*d;cv.height=innerHeight*d;clampView()}
-let decor=null;
+let decor=null,pickCv=null;
 function makeDecor(){const W=MAP.W,H=MAP.H,b=atob(MAP.rle),cc=new Uint8Array(W*H);let k=0;for(let i=0;i<b.length;i+=2){cc.fill(b.charCodeAt(i),k,k+b.charCodeAt(i+1));k+=b.charCodeAt(i+1)}
   const tb=atob(MAP.ter||''),tt=new Uint8Array(W*H);k=0;for(let i=0;i<tb.length;i+=2){tt.fill(tb.charCodeAt(i),k,k+tb.charCodeAt(i+1));k+=tb.charCodeAt(i+1)}
   const o=document.createElement('canvas');o.width=W;o.height=H;const x=o.getContext('2d'),im=x.createImageData(W,H),d=im.data;
@@ -204,7 +210,10 @@ function draw(){const d=devicePixelRatio||1,z=view.z;ctx.setTransform(d,0,0,d,0,
   if(!g){if(decor){const z=Math.max(innerWidth/decor.W,innerHeight/decor.H)*1.1;ctx.imageSmoothingEnabled=false;ctx.globalAlpha=.55;
       ctx.drawImage(decor.off,innerWidth/2-decor.W*.54*z,innerHeight/2-decor.H*.38*z,decor.W*z,decor.H*z);ctx.globalAlpha=1}return}ctx.imageSmoothingEnabled=false;ctx.drawImage(off,view.x,view.y,M.W*z,M.H*z);
   if(g.phase==='spawn'&&pick>=0){ctx.fillStyle='rgba(214,58,44,.75)';
-    if(set.start==='stato')for(const c of M.byCountry[M.country[pick]])ctx.fillRect(view.x+(c%M.W)*z,view.y+((c/M.W)|0)*z,z+.5,z+.5);
+    if(set.start==='stato'){const ci=M.country[pick];if(!pickCv||pickCv.ci!==ci){const cs=M.byCountry[ci];let x0=1e9,y0=1e9,x1=0,y1=0;for(const c of cs){const x=c%M.W,y=(c/M.W)|0;if(x<x0)x0=x;if(x>x1)x1=x;if(y<y0)y0=y;if(y>y1)y1=y}
+        const o=document.createElement('canvas');o.width=x1-x0+1;o.height=y1-y0+1;const oc=o.getContext('2d'),im=oc.createImageData(o.width,o.height);
+        for(const c of cs){const i=(((c/M.W)|0)-y0)*o.width+(c%M.W-x0);im.data[i*4]=214;im.data[i*4+1]=58;im.data[i*4+2]=44;im.data[i*4+3]=200}oc.putImageData(im,0,0);pickCv={ci,o,x0,y0}}
+      ctx.drawImage(pickCv.o,view.x+pickCv.x0*z,view.y+pickCv.y0*z,pickCv.o.width*z,pickCv.o.height*z)}
     else{ctx.beginPath();ctx.arc(view.x+(pick%M.W+.5)*z,view.y+(((pick/M.W)|0)+.5)*z,12.5*z,0,7);ctx.fill()}}
   ctx.textAlign='center';ctx.textBaseline='middle';ctx.lineJoin='round';
   for(let i=1;i<M.label.length;i++){const L=M.label[i];if(!L||g.owner[L.c]>=0)continue;const fs=Math.min(16,Math.sqrt(L.n)*z*.085);if(fs<9.5)continue;
@@ -370,13 +379,13 @@ $('act').addEventListener('click',e=>{const b=e.target.closest('button');if(!b||
   else if(a.startsWith('b:')){const r=Logic.build(g,0,c,a.slice(2));toast(r.msg);if(r.ok)sel=-1}
   actSig='';sheet()});
 function bars(){const pl=g&&g.phase==='play';$('barPlay').classList.toggle('on',!!pl);$('barSpawn').classList.toggle('on',!!g&&g.phase==='spawn');$('hud').hidden=!pl;if(!pl)$('lb').classList.remove('on')}
-function newGame(){selShip=0;sel=-1;curOffer=null;$('offer').innerHTML='';$('notes').innerHTML='';store.set('fm_set',JSON.stringify(set));M=Logic.makeMap(MAP,set.region);g=Logic.newGame(M,{...set});
+function newGame(){selShip=0;sel=-1;lag=0;pickCv=null;curOffer=null;$('offer').innerHTML='';$('notes').innerHTML='';store.set('fm_set',JSON.stringify(set));M=Logic.makeMap(MAP,set.region);g=Logic.newGame(M,{...set});
   initCanvas();fitView();pick=-1;endShown=false;speed=1;$('bSp').textContent='1×';$('go').disabled=true;
   $('pickTxt').textContent=set.start==='stato'?'Tocca lo stato da cui vuoi partire':'Tocca la mappa per scegliere dove iniziare';show(null);bars()}
 $('go').onclick=()=>{if(pick<0)return;Logic.start(g,pick);const h=g.players[0];centerOn(h.cx,h.cy,Math.max(view.z,7));show(null);bars();save('fm_auto');
   sel=-1;sheet();toast('Espanditi nelle terre libere e costruisci sul tuo territorio')};
 function save(k){if(!g||g.phase!=='play')return false;return store.set(k,Logic.save(g))}
-function loadKey(k){const s=store.get(k);if(!s)return;selShip=0;curOffer=null;$('offer').innerHTML='';$('notes').innerHTML='';try{g=Logic.load(MAP,s);M=g.M;set={...set,...g.set}}catch(e){toast(e.message==='vecchio'?'Salvataggio di una versione precedente: non compatibile':'Salvataggio non leggibile');return}
+function loadKey(k){const s=store.get(k);if(!s)return;selShip=0;lag=0;curOffer=null;$('offer').innerHTML='';$('notes').innerHTML='';try{g=Logic.load(MAP,s);M=g.M;set={...set,...g.set}}catch(e){toast(e.message==='vecchio'?'Salvataggio di una versione precedente: non compatibile':'Salvataggio non leggibile');return}
   initCanvas();const h=g.players[0];view.z=Math.max(innerWidth/bw(),innerHeight/bh(),6);centerOn(h.cx,h.cy);endShown=!!g.over;speed=1;$('bSp').textContent='1×';sel=-1;sheet();show(null);bars();toast('Partita caricata')}
 function meta(k){const s=store.get(k);if(!s)return null;try{const d=JSON.parse(s),h=d.players[0];
   return h.name.replace(/^Tu \(|\)$/g,'')+' · '+clock(d.t)+' · '+new Date(d.date).toLocaleString('it-IT',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})+(d.over?' · finita':'')}catch(e){return null}}
@@ -398,6 +407,7 @@ $('pNew').onclick=setup;$('pLoad').onclick=()=>{fillLoad();$('lBack').onclick=()
 $('bSp').onclick=()=>{speed=speed===1?2:speed===2?3:1;$('bSp').textContent=speed+'×'};
 $('bLb').onclick=()=>{$('lb').classList.toggle('on');hud()};
 $('eMenu').onclick=menu;$('eNew').onclick=setup;
+$('eCont').onclick=()=>{if(!g)return;g.over=null;g.endless=true;endShown=false;show(null);toast('Continui a giocare: conquista tutto il mondo!')};
 
 function openMarket(){fillMarket();show('ovMarket')}
 function fillMarket(){const h=g.players[0],P=Logic.PRICE,inc=g.tradeLog.reduce((a,x)=>a+x[1],0);
@@ -432,10 +442,14 @@ function hud(){if(!g||g.phase!=='play')return;const h=g.players[0];
     $('lb').innerHTML='';for(const p of top){const r=document.createElement('div'),n=document.createElement('b'),d=document.createElement('span'),v=document.createElement('span');
       d.className='dot';d.style.background=`rgb(${p.col})`;n.textContent=(al.indexOf(p)+1)+'. '+p.name+(p.human?'':Logic.isAlly(g,0,p.id)?' · alleato':Logic.isPartner(g,0,p.id)?' · accordo':'');n.prepend(d);v.textContent=(p.cells/M.land*100).toFixed(1)+'%';r.append(n,v);$('lb').appendChild(r)}}}
 function showEnd(){endShown=true;save('fm_auto');const h=g.players[0],win=g.over==='vittoria';$('eT').textContent=win?'Vittoria':'Sconfitta';
-  $('eP').textContent=win?`Hai conquistato il ${(h.cells/M.land*100).toFixed(0)}% delle terre in ${clock(g.t)}.`:`Il tuo impero è caduto dopo ${clock(g.t)}. Riprova con un'altra partenza o un'altra difficoltà.`;show('ovEnd')}
-let last=performance.now(),hT=0,aT=0;
+  const nb=h.nb,blds=nb.citta+nb.fattoria+nb.fabbrica+nb.porto;
+  $('eP').textContent=(win?`Hai conquistato il ${(h.cells/M.land*100).toFixed(0)}% delle terre in ${clock(g.t)}.`:`Il tuo impero è caduto dopo ${clock(g.t)}. Riprova con un'altra partenza o un'altra difficoltà.`)+
+    ` Edifici: ${blds} · navi da guerra: ${Logic.wsCount(g,0)} · alleati: ${Logic.allyCount(g,0)}.`;$('eCont').hidden=!win;show('ovEnd')}
+let last=performance.now(),hT=0,aT=0,lag=0;
 function loop(now){const dt=Math.min(.25,(now-last)/1000);last=now;
-  if(g){if(!paused&&g.phase==='play'&&!g.over){Logic.tick(g,dt*speed);aT+=dt;if(aT>30){aT=0;save('fm_auto')}}
+  if(g){if(!paused&&g.phase==='play'&&!g.over){lag=Math.min(lag+dt*speed,1.5);const t0=performance.now();
+      while(lag>=.05&&performance.now()-t0<10){const s=Math.min(lag,.1);Logic.tick(g,s);lag-=s;if(g.over)break}
+      aT+=dt;if(aT>30){aT=0;save('fm_auto')}}
     if(g.dirty.length)flush();hT+=dt;if(hT>.25){hT=0;hud()}
     while(g.events.length)toast(g.events.shift());while(g.notices.length)showNote(g.notices.shift());if(g.over&&!endShown)showEnd()}
   draw();requestAnimationFrame(loop)}

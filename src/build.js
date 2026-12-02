@@ -4,7 +4,7 @@ const DIR=__dirname,rd=f=>fs.readFileSync(path.join(DIR,f),'utf8');
 const NM=fs.existsSync(path.join(DIR,'node_modules'))?path.join(DIR,'node_modules'):path.join(DIR,'..','node_modules');
 let h=rd('index.src.html');
 h=h.replace('/*MAP*/',()=>rd('map.json')).replace('/*LOGIC*/',()=>rd('logic.js'));
-if(process.env.DEBUG)h=h.replace('/*DEBUG*/',"window.__fm={g:()=>g,view:()=>view,tap:(x,y)=>tap(x,y),toScreen:c=>[view.x+(c%M.W+.5)*view.z,view.y+(((c/M.W)|0)+.5)*view.z],Logic};");
+if(process.env.DEBUG)h=h.replace('/*DEBUG*/',"window.__fm={draw:()=>draw(),flush:()=>flush(),hud:()=>hud(),g:()=>g,view:()=>view,tap:(x,y)=>tap(x,y),toScreen:c=>[view.x+(c%M.W+.5)*view.z,view.y+(((c/M.W)|0)+.5)*view.z],Logic};");
 if(process.env.DIST){
   const out=process.env.DIST;fs.mkdirSync(path.join(out,'fonts'),{recursive:true});
   const F=[['saira','Saira',400],['saira','Saira',600],['saira-condensed','Saira Condensed',500],['saira-condensed','Saira Condensed',700],['saira-condensed','Saira Condensed',800]];

@@ -1,7 +1,8 @@
 // Logica di gioco (senza DOM): mappa, territori, attacchi, sbarchi, economia, edifici, alleanze, commercio, salvataggi
 const Logic=(()=>{
 const REGIONS={mondo:null,europa:[-25,72,45,34],africa:[-20,38,55,-36],americhe:[-170,84,-30,-58],asia:[25,80,180,-12]};
-const DIFF={facile:{grow:.8,thr:.55,frac:.25,think:3},normale:{grow:1,thr:.32,frac:.4,think:1.6},difficile:{grow:1.3,thr:.22,frac:.5,think:1}};
+// aggrT: secondi prima che i bot ti attacchino con tutta la loro aggressività; defH: quanto costa in più attaccare te
+const DIFF={facile:{grow:.8,thr:.55,frac:.25,think:3,aggrT:1200,defH:1.5},normale:{grow:1,thr:.32,frac:.4,think:1.6,aggrT:600,defH:1.25},difficile:{grow:1.3,thr:.22,frac:.5,think:1,aggrT:90,defH:1}};
 const TREGUA=0,RANGE=400,REACH=60,SPAWN_R=12,TRADE_D=430;
 // prezzi del mercato (oro per unità)
 const WS={cost:900,k:1.25,hp:100,range:10,speed:.12,upkeep:2};// navi da guerra
@@ -28,10 +29,12 @@ function makeMap(m,region){
   for(let c=0;c<N;c++)if(country[c]){land++;byCountry[country[c]].push(c)}
   const label=byCountry.map(cs=>{if(!cs.length)return null;let sx=0,sy=0;for(const c of cs){sx+=c%W;sy+=(c/W)|0}sx/=cs.length;sy/=cs.length;
     let b=cs[0],bd=1e9;for(const c of cs){const d=(c%W-sx)**2+(((c/W)|0)-sy)**2;if(d<bd){bd=d;b=c}}return{c:b,n:cs.length}});
-  return {ter,stamp:new Int32Array(N),gen:0,label,W,H,N,country,nb,names:m.names,byCountry,land,box,region,dist:new Int16Array(N),par:new Int32Array(N),seen:new Uint8Array(N)};
+  const cosx=new Float64Array(W),sinx=new Float64Array(W);for(let x=0;x<W;x++){cosx[x]=Math.cos(x/W*2*Math.PI);sinx[x]=Math.sin(x/W*2*Math.PI)}
+  const coast=new Uint8Array(N);for(let c=0;c<N;c++)if(country[c])for(let k=0;k<4;k++){const n=nb[c*4+k];if(n>=0&&!country[n]&&ter[n]!==3){coast[c]=1;break}}
+  return {cosx,sinx,coast,ter,stamp:new Int32Array(N),gen:0,label,W,H,N,country,nb,names:m.names,byCountry,land,box,region,dist:new Int16Array(N),gsc:new Int32Array(N),par:new Int32Array(N),seen:new Uint8Array(N)};
 }
 // costa = confina con il mare (i laghi, ter=3, non contano)
-const coastal=(M,c)=>{if(!M.country[c])return false;for(let k=0;k<4;k++){const n=M.nb[c*4+k];if(n>=0&&!M.country[n]&&M.ter[n]!==3)return true}return false};
+const coastal=(M,c)=>M.coast[c]===1;
 function hsl(h,s,l){const f=n=>{const k=(n+h*12)%12,a=s*Math.min(l,1-l);return Math.round(255*(l-a*Math.max(-1,Math.min(k-3,9-k,1))))};return[f(0),f(8),f(4)]}
 const maxT=p=>(2000+p.cells*60)*(1+.15*(p.nb?p.nb.citta:0));
 const rate=(p,dm)=>Math.max(0,(30+p.cells*1.5)*(1-p.troops/maxT(p))*dm*(p.mult||1));
@@ -39,19 +42,20 @@ const cost=(p,t)=>Math.round(B[t].cost*B[t].k**(p.nb[t]||0));
 
 function watchSet(g,S){const a=S.add.bind(S),d=S.delete.bind(S);S.add=k=>{bump(g);return a(k)};S.delete=k=>{bump(g);return d(k)};return S}
 function newGame(M,set){
-  const g={M,set,t:0,acc:0,sec:0,owner:new Int16Array(M.N).fill(-1),players:[],attacks:[],boats:[],ships:[],border:[],dirty:[],events:[],floats:[],
+  const g={M,set,t:0,acc:0,sec:0,owner:new Int16Array(M.N).fill(-1),players:[],attacks:[],boats:[],ships:[],border:[],coast:[],dirty:[],events:[],floats:[],
     navy:[],navyId:0,truce:{},notices:[],offer:null,nextOffer:70,tradeLog:[],bld:new Map(),near:new Uint8Array(M.N),allies:new Set(),deals:new Set(),carts:[],hits:{},asked:{},paths:new Map(),phase:'spawn',over:null,lastC:-1,lastD:0};
   g.allies=watchSet(g,g.allies);g.deals=watchSet(g,g.deals);return g}
 function addPlayer(g,name,human,diff){const id=g.players.length;
-  g.players.push({id,name,human,diff,troops:0,cells:0,alive:true,next:Math.random()*2,nextBuild:5+Math.random()*10,cx:0,cy:0,
+  g.players.push({id,name,human,diff,troops:0,cells:0,alive:true,next:Math.random()*2,nextBuild:5+Math.random()*10,cx:0,cy:0,sc:0,ss:0,sy:0,
     col:human?[214,58,44]:hsl((id*0.618)%1,.42,.55),gold:1000,food:300,goods:150,mult:1,betray:0,mods:[],nextEv:60+Math.random()*60,inc:{g:0,f:0,b:0},nb:{citta:0,fattoria:0,fabbrica:0,porto:0}});
-  g.border.push(new Set());return id}
+  g.border.push(new Set());g.coast.push(new Set());return id}
 function upd(g,c){const o=g.owner[c];if(o<0)return;const{nb,country}=g.M;let b=false;
   for(let k=0;k<4;k++){const n=nb[c*4+k];if(n>=0&&country[n]&&g.owner[n]!==o){b=true;break}}
   if(b)g.border[o].add(c);else g.border[o].delete(c)}
 function setOwner(g,c,p){const o=g.owner[c];if(o===p)return;
-  if(o>=0){g.players[o].cells--;g.border[o].delete(c)}
-  g.owner[c]=p;if(p>=0)g.players[p].cells++;
+  const M=g.M,x=c%M.W,y=(c/M.W)|0,cx=M.cosx[x],sx=M.sinx[x];
+  if(o>=0){const O=g.players[o];O.cells--;O.sc-=cx;O.ss-=sx;O.sy-=y;g.border[o].delete(c);g.coast[o].delete(c)}
+  g.owner[c]=p;if(p>=0){const P=g.players[p];P.cells++;P.sc+=cx;P.ss+=sx;P.sy+=y;if(M.coast[c])g.coast[p].add(c)}
   upd(g,c);for(let k=0;k<4;k++){const n=g.M.nb[c*4+k];if(n>=0)upd(g,n)}g.dirty.push(c);
   if(g.bld.has(c)){const t=g.bld.get(c);if(o>=0)g.players[o].nb[t]--;if(p>=0)g.players[p].nb[t]++;
     if(o>=0&&g.players[o].human)g.events.push('Hai perso: '+B[t].n);else if(p>=0&&g.players[p].human)g.events.push('Hai conquistato: '+B[t].n)}}
@@ -130,39 +134,45 @@ function diplomacy(g){const ps=g.players;
     else if(Math.max(A.cells,Bp.cells)>3*Math.min(A.cells,Bp.cells)&&Math.random()<.05)g.allies.delete(k)}}
 
 // ---- combattimento ----
-function neighbors(g,p){const s=new Map(),{nb,country}=g.M;
-  for(const c of g.border[p])for(let k=0;k<4;k++){const n=nb[c*4+k];if(n>=0&&country[n]){const o=g.owner[n];if(o!==p)s.set(o,(s.get(o)||0)+1)}}return s}
+function neighbors(g,p,fresh){const ch=g.nbc||(g.nbc=[]),e=ch[p];if(!fresh&&e&&g.t-e.t<.5)return new Map(e.m);
+  const s=new Map(),{nb,country}=g.M;
+  for(const c of g.border[p])for(let k=0;k<4;k++){const n=nb[c*4+k];if(n>=0&&country[n]){const o=g.owner[n];if(o!==p)s.set(o,(s.get(o)||0)+1)}}
+  ch[p]={t:g.t,m:s};return new Map(s)}
 function launch(g,p,t,frac){const P=g.players[p];if(!P.alive||t===p)return{ok:false,msg:'Non puoi attaccare te stesso'};
   if(isAlly(g,p,t))return{ok:false,msg:'È tuo alleato: rompi prima l\'alleanza'};
   if(truceLeft(g,p,t))return{ok:false,msg:'Cessate il fuoco con '+g.players[t].name+' ancora per '+Math.ceil(truceLeft(g,p,t))+' s'};
-  if(!neighbors(g,p).has(t))return{ok:false,msg:'Non confina con te'};
+  if(!neighbors(g,p,P.human).has(t))return{ok:false,msg:'Non confina con te'};
   const n=Math.floor(P.troops*frac);if(n<10)return{ok:false,msg:'Truppe insufficienti'};
   P.troops-=n;if(t>=0){g.hits[key(p,t)]=g.t;dealBroken(g,p,t)}
   const a=g.attacks.find(a=>a.a===p&&a.t===t);if(a)a.troops+=n;else g.attacks.push({a:p,t,troops:n});
   return{ok:true,n}}
 function dealBroken(g,a,b){if(g.deals.delete(key(a,b))&&(g.players[a].human||g.players[b].human))g.events.push('Accordo commerciale con '+g.players[g.players[a].human?b:a].name+' annullato')}
 function stepAttacks(g){const{nb,country}=g.M;
+  // prima ricalcola insieme i fronti scaduti, con un solo giro sul confine di ogni attaccante
+  const need=new Map();for(const a of g.attacks){if(a.done)continue;if(!a.list||a.age<=0||a.pos>=a.list.length){let m=need.get(a.a);if(!m)need.set(a.a,m=new Map());m.set(a.t,a)}}
+  for(const[p,m]of need){const cand=new Map();for(const t of m.keys())cand.set(t,new Map());
+    for(const c of g.border[p])for(let k=0;k<4;k++){const n=nb[c*4+k];if(n<0||!country[n])continue;const cm=cand.get(g.owner[n]);if(cm)cm.set(n,(cm.get(n)||0)+1)}
+    for(const[t,a]of m){const cm=cand.get(t);const ls=[];for(const[c,v]of cm)ls.push([c,v+Math.random()*1.5]);ls.sort((x,y)=>y[1]-x[1]);
+      a.list=ls.map(x=>x[0]);a.pos=0;a.age=4;a.n=Math.max(1,Math.ceil(ls.length*.08))}}
   for(const a of g.attacks){const A=g.players[a.a];if(!A.alive){a.done=true;continue}
     const D=a.t>=0?g.players[a.t]:null;if((D&&!D.alive)||isAlly(g,a.a,a.t)||truceLeft(g,a.a,a.t)){A.troops+=a.troops;a.done=true;continue}
     // il fronte si ricalcola ogni 3 passi: è la parte più pesante
-    if(!a.list||a.age<=0||a.pos>=a.list.length){const cand=new Map();
-      for(const c of g.border[a.a])for(let k=0;k<4;k++){const n=nb[c*4+k];if(n>=0&&country[n]&&g.owner[n]===a.t)cand.set(n,(cand.get(n)||0)+1)}
-      if(!cand.size){A.troops+=a.troops;a.done=true;continue}
-      const ls=[];for(const[c,v]of cand)ls.push([c,v+Math.random()*1.5]);ls.sort((x,y)=>y[1]-x[1]);
-      a.list=ls.map(x=>x[0]);a.pos=0;a.age=3;a.n=Math.max(1,Math.ceil(ls.length*.08))}
+    if(!a.list||!a.list.length){A.troops+=a.troops;a.done=true;continue}
     a.age--;
     const ter=g.M.ter;
     for(let i=0;i<a.n&&a.pos<a.list.length;i++){const cell=a.list[a.pos++];if(g.owner[cell]!==a.t){i--;continue}
       const tr=ter[cell];if(tr&&Math.random()<TER_SLOW[tr])continue;// montagne e fiumi rallentano
       let cost=7,den=0;
-      if(D){den=D.troops/Math.max(1,D.cells);cost=12+den*2}cost*=TER_COST[tr];
+      if(D){den=D.troops/Math.max(1,D.cells);cost=(12+den*2)*(D.human?(DIFF[A.diff]||DIFF.normale).defH:1)}cost*=TER_COST[tr];
       if(a.troops<cost){A.troops+=a.troops;a.troops=0;a.done=true;break}
       a.troops-=cost;if(D)D.troops=Math.max(0,D.troops-den*.6);setOwner(g,cell,a.a)}
     if(D&&D.cells===0)kill(g,D,A)}
   g.attacks=g.attacks.filter(a=>!a.done)}
-function kill(g,D,A){if(!D.alive)return;D.alive=false;A.gold+=D.gold*.5;g.events.push(D.human?'Sei stato sconfitto da '+A.name:D.name+' conquistato da '+A.name)}
+function kill(g,D,A){if(!D.alive)return;D.alive=false;A.gold+=D.gold*.5;D.gold=0;
+  g.navy=g.navy.filter(w=>w.o!==D.id);for(const b of g.boats)if(b.a===D.id)b.sunk=true;for(const x of g.attacks)if(x.a===D.id)x.done=true;g.events.push(D.human?'Sei stato sconfitto da '+A.name:D.name+' conquistato da '+A.name)}
 function botThink(g,P){const d=DIFF[P.diff]||DIFF.normale;if(P.troops<maxT(P)*d.thr)return;
   const s=neighbors(g,P.id);for(const o of s.keys())if(isAlly(g,P.id,o)||truceLeft(g,P.id,o))s.delete(o);
+  if(s.has(0)&&Math.random()>Math.min(1,g.t/d.aggrT))s.delete(0);// all'inizio ti lasciano crescere
   if(!s.size){if(Math.random()<.3)naval(g,P.id,-1,d.frac+.1);return}let t=null;
   if(s.has(-1)&&(Math.random()<.95||P.cells<400))t=-1;
   else{let best=1e18;for(const o of s.keys()){if(o<0)continue;const Q=g.players[o],score=Q.troops/Math.max(1,Q.cells)*(Q.human?1.35:1);
@@ -180,8 +190,9 @@ function naval(g,p,cell,frac){const{M}=g,{nb,country,dist,par}=M,P=g.players[p];
   const want=cell>=0?g.owner[cell]:0;if(cell>=0&&isAlly(g,p,want))return{ok:false,msg:'È tuo alleato: rompi prima l\'alleanza'};
   if(cell>=0&&truceLeft(g,p,want))return{ok:false,msg:'Cessate il fuoco con '+g.players[want].name+' ancora per '+Math.ceil(truceLeft(g,p,want))+' s'};
   const isGoal=x=>country[x]&&g.owner[x]!==p&&(cell>=0?g.owner[x]===want:(g.owner[x]<0||hostile(g,p,g.owner[x])));
+  if(!g.coast[p].size)return{ok:false,msg:'Non hai coste da cui far partire le barche'};
   dist.fill(-1);const q=[];
-  for(let c=0;c<M.N;c++){if(g.owner[c]!==p)continue;for(let k=0;k<4;k++){const w=nb[c*4+k];if(w>=0&&!country[w]&&dist[w]<0){dist[w]=0;par[w]=-1;q.push(w)}}}
+  for(const c of g.coast[p]){for(let k=0;k<4;k++){const w=nb[c*4+k];if(w>=0&&!country[w]&&dist[w]<0){dist[w]=0;par[w]=-1;q.push(w)}}}
   let best=-1,bw=-1,bs=1e9;const tx=cell%M.W,ty=(cell/M.W)|0;
   for(let i=0;i<q.length;i++){const w=q[i],d=dist[w];if(d>RANGE)break;
     for(let k=0;k<4;k++){const x=nb[w*4+k];if(x<0)continue;
@@ -216,12 +227,12 @@ function place(g,c,t){const{M}=g,cx=c%M.W,cy=(c/M.W)|0;g.bld.set(c,t);
 function findSpot(g,P,t){const{M}=g,R=Math.sqrt(P.cells)*.7+4;
   for(let i=0;i<250;i++){const x=Math.round(P.cx+(Math.random()*2-1)*R),y=Math.round(P.cy+(Math.random()*2-1)*R);if(y<0||y>=M.H)continue;
     const c=y*M.W+((x%M.W)+M.W)%M.W;if(g.owner[c]===P.id&&!canBuild(g,P.id,c,t))return c}
-  if(t==='porto')for(const b of g.border[P.id]){if(Math.random()<.9)continue;for(let k=0;k<4;k++){const n=M.nb[b*4+k];if(n>=0&&g.owner[n]===P.id&&!canBuild(g,P.id,n,t))return n}}
+  if(t==='porto'){let i=0;for(const c of g.coast[P.id]){if(++i>400)break;if(Math.random()<.7)continue;if(!canBuild(g,P.id,c,t))return c}}
   return-1}
 function econ(g){for(const P of g.players){if(!P.alive)continue;const n=P.nb;
     const fm=P.mods.some(m=>m.k==='food')?.4:1,ws=wsCount(g,P.id);
     const gi=5+P.cells*.02+n.citta*10+n.fabbrica*3-ws*WS.upkeep,fi=(2+P.cells*.012+n.fattoria*25)*fm-P.troops*.0004,bi=n.fabbrica*12-P.troops*.0002;
-    P.gold+=gi;P.food=Math.max(0,P.food+fi);P.goods=Math.max(0,P.goods+bi);P.inc={g:gi,f:fi,b:bi};
+    P.gold=Math.max(0,P.gold+gi);P.food=Math.max(0,P.food+fi);P.goods=Math.max(0,P.goods+bi);P.inc={g:gi,f:fi,b:bi};
     P.mult=(P.food>0||fi>=0?1.15:.7)*(P.goods>0||bi>=0?1.1:.9);
     if(!P.human&&g.t>=P.nextBuild){P.nextBuild=g.t+10+Math.random()*12;
       let t=fi<0||P.food<50?'fattoria':bi<0&&P.goods<80?'fabbrica':n.porto<1+n.citta/2&&Math.random()<.5?'porto':Math.random()<.6?'citta':TYPES[(Math.random()*4)|0];
@@ -231,13 +242,10 @@ function econ(g){for(const P of g.players){if(!P.alive)continue;const n=P.nb;
       const ports=[];for(const[c,t]of g.bld)if(t==='porto'&&g.owner[c]===P.id)ports.push(c);if(ports.length)buyWarship(g,P.id,ports[(Math.random()*ports.length)|0])}}}
 
 // ---- commercio: navi tra porti dello stesso impero o di alleati ----
-function seaPath(g,a,b){const k=a+'>'+b;if(g.paths.has(k))return g.paths.get(k);const{M}=g,{nb,country,dist,par}=M;
-  dist.fill(-1);const q=[];const goal=new Set();
-  for(let j=0;j<4;j++){const w=nb[b*4+j];if(w>=0&&!country[w])goal.add(w)}
-  for(let j=0;j<4;j++){const w=nb[a*4+j];if(w>=0&&!country[w]&&dist[w]<0){dist[w]=0;par[w]=-1;q.push(w)}}
-  let end=-1;for(let i=0;i<q.length&&end<0;i++){const w=q[i];if(goal.has(w)){end=w;break}if(dist[w]>650)break;
-    for(let j=0;j<4;j++){const x=nb[w*4+j];if(x>=0&&!country[x]&&dist[x]<0){dist[x]=dist[w]+1;par[x]=w;q.push(x)}}}
-  let path=null;if(end>=0){path=[];for(let w=end;w>=0;w=par[w])path.push(w);path.reverse();path.push(b)}
+function seaPath(g,a,b){const k=a+'>'+b;if(g.paths.has(k))return g.paths.get(k);const{nb,country,ter}=g.M;
+  const sea=c=>c>=0&&!country[c]&&ter[c]!==3,st=[];let goal=-1;
+  for(let j=0;j<4;j++){const w=nb[a*4+j];if(sea(w))st.push(w);const x=nb[b*4+j];if(goal<0&&sea(x))goal=x}
+  let path=st.length&&goal>=0?astar(g,st,goal,sea,40000):null;if(path)path.push(b);
   g.paths.set(k,path);return path}
 function trade(g){if(g.ships.length>=50)return;const ports=[];for(const[c,t]of g.bld)if(t==='porto'&&g.owner[c]>=0)ports.push(c);
   let made=0,newPaths=0;
@@ -258,10 +266,7 @@ function earn(g,p,v,c,what='oro'){const P=g.players[p];if(what==='oro'&&P.mods.s
 // carovane: carri via terra tra edifici e città dello stesso impero o di partner commerciali
 function landPath(g,a,b,o){const k=a+'>'+b,{M}=g,{nb,country,dist,par}=M,okc=c=>isPartner(g,o,g.owner[c]);
   const old=g.paths.get(k);if(old!==undefined){if(old===null||old.every(okc))return old}
-  dist.fill(-1);const q=[a];dist[a]=0;par[a]=-1;let end=-1;
-  for(let i=0;i<q.length;i++){const w=q[i];if(w===b){end=w;break}if(dist[w]>300)break;
-    for(let j=0;j<4;j++){const x=nb[w*4+j];if(x>=0&&country[x]&&dist[x]<0&&okc(x)){dist[x]=dist[w]+1;par[x]=w;q.push(x)}}}
-  let path=null;if(end>=0){path=[];for(let w=end;w>=0;w=par[w])path.push(w);path.reverse()}
+  const path=astar(g,[a],b,x=>country[x]&&okc(x),20000);
   g.paths.set(k,path);return path}
 function caravans(g){if(g.carts.length>=70)return;const{M}=g,blds=[],cities=[];
   for(const[c,t]of g.bld){if(g.owner[c]<0||t==='porto')continue;blds.push(c);if(t==='citta')cities.push(c)}
@@ -290,12 +295,21 @@ function buyWarship(g,p,port){const P=g.players[p],{M}=g;
   if(w<0)return{ok:false,msg:'Il porto non tocca il mare'};
   P.gold-=c;const s={id:++g.navyId,o:p,cell:w,hp:WS.hp,path:null,prog:0,next:0,tgt:-1,fire:-9};g.navy.push(s);
   return{ok:true,msg:'Nave da guerra varata',ship:s}}
-// percorso sull'acqua (BFS con "timbro" per non azzerare tutta la mappa ogni volta)
-function waterPath(g,from,to,maxD=900){const{M}=g,{nb,country,par,stamp}=M,gen=++M.gen;
-  if(country[to])return null;const q=[from];stamp[from]=gen;par[from]=-1;let d=0,le=1,end=-1;
-  for(let h=0;h<q.length;h++){if(h===le){d++;le=q.length;if(d>maxD)break}const w=q[h];if(w===to){end=w;break}
-    for(let j=0;j<4;j++){const x=nb[w*4+j];if(x>=0&&!country[x]&&stamp[x]!==gen){stamp[x]=gen;par[x]=w;q.push(x)}}}
-  if(end<0)return null;const p=[];for(let w=end;w>=0;w=par[w])p.push(w);return p.reverse()}
+// ricerca A* sulla griglia: va dritta verso la meta invece di esplorare tutto il mare
+const HK=4194304;// 2^22 > numero di celle: nel mucchio salviamo priorità*HK+cella in un solo numero
+function astar(g,starts,goal,pass,maxExp=50000){const M=g.M,{nb,stamp,par,W}=M,gs=M.gsc,gen=++M.gen;
+  const gx=goal%W,gy=(goal/W)|0,hh=c=>{let dx=Math.abs(c%W-gx);dx=Math.min(dx,W-dx);return dx+Math.abs(((c/W)|0)-gy)};
+  const hp=[];const push=v=>{hp.push(v);let i=hp.length-1;while(i>0){const p=(i-1)>>1;if(hp[p]<=v)break;hp[i]=hp[p];i=p}hp[i]=v};
+  const pop=()=>{const top=hp[0],last=hp.pop();if(hp.length){let i=0;const n=hp.length;for(;;){const l=2*i+1,r=l+1;let m=last,mi=i;if(l<n&&hp[l]<m){m=hp[l];mi=l}if(r<n&&hp[r]<m){m=hp[r];mi=r}if(mi===i)break;hp[i]=hp[mi];i=mi}hp[i]=last}return top};
+  for(const s of starts){if(stamp[s]===gen)continue;stamp[s]=gen;gs[s]=0;par[s]=-1;push(hh(s)*HK+s)}
+  let exp=0;
+  while(hp.length){const v=pop(),c=v%HK;if(Math.floor(v/HK)!==gs[c]+hh(c))continue;
+    if(c===goal){const p=[];for(let w=c;w>=0;w=par[w])p.push(w);return p.reverse()}
+    if(++exp>maxExp)break;const ng=gs[c]+1;
+    for(let k=0;k<4;k++){const n=nb[c*4+k];if(n<0||!pass(n))continue;if(stamp[n]!==gen||ng<gs[n]){stamp[n]=gen;gs[n]=ng;par[n]=c;push((ng+hh(n))*HK+n)}}}
+  return null}
+// percorso sull'acqua per le navi da guerra
+function waterPath(g,from,to,maxExp=60000){const{country}=g.M;if(country[to])return null;return astar(g,[from],to,n=>!country[n],maxExp)}
 function orderShip(g,id,cell){const w=g.navy.find(x=>x.id===id);if(!w)return{ok:false,msg:'Nave non trovata'};
   if(g.M.country[cell])return{ok:false,msg:'Tocca il mare per muovere la nave'};
   const p=waterPath(g,w.cell,cell);if(!p)return{ok:false,msg:'Quel mare non è raggiungibile da qui'};
@@ -375,7 +389,7 @@ function offers(g){const H=g.players[0];if(!H||!H.alive)return;
 function answer(g,yes){const o=g.offer;if(!o)return null;g.offer=null;const H=g.players[0],P=g.players[o.from];if(!P.alive)return null;const k=key(0,P.id);
   if(o.type==='tributo'){
     if(yes&&H.gold>=o.amt){H.gold-=o.amt;P.gold+=o.amt;setTruce(g,0,P.id,120);return`Hai pagato ${o.amt} oro a ${P.name}: pace per 2 minuti`}
-    g.hits[k]=g.t;const r=launch(g,P.id,0,.6);if(!r.ok)naval(g,P.id,-1,.5);return`${P.name} ti ha dichiarato guerra!`}
+    g.hits[k]=g.t;const r=launch(g,P.id,0,.6);if(!r.ok){const cs=[...g.coast[0]];if(cs.length)naval(g,P.id,cs[(Math.random()*cs.length)|0],.5)}return`${P.name} ti ha dichiarato guerra!`}
   if(!yes)return o.type==='pace'?`Hai rifiutato la pace con ${P.name}`:null;
   if(o.type==='pace'){setTruce(g,0,P.id,180);return`Cessate il fuoco con ${P.name} per 3 minuti`}
   if(o.type==='alleanza'){g.allies.add(k);g.deals.delete(k);return`Ora sei alleato di ${P.name}`}
@@ -384,36 +398,35 @@ function answer(g,yes){const o=g.offer;if(!o)return null;g.offer=null;const H=g.
     H.gold-=o.price;P.gold+=o.price;H[f]+=o.amt;P[f]=Math.max(0,P[f]-o.amt);return`Scambio fatto con ${P.name}`}
   if(H.goods<o.amt)return'Non hai abbastanza beni: scambio annullato';H.goods-=o.amt;P.goods+=o.amt;H.gold+=o.price;return`Hai venduto ${o.amt} beni a ${P.name}`}
 
-function centroids(g){const{M}=g,sx=[],sy=[],cn=[],sc=[];for(const p of g.players)sx.push(0),sy.push(0),cn.push(0),sc.push(0);
-  for(let c=0;c<M.N;c+=2){if(((c/M.W)|0)&1)continue;const o=g.owner[c];if(o<0)continue;const a=(c%M.W)/M.W*2*Math.PI;sx[o]+=Math.cos(a);sc[o]+=Math.sin(a);sy[o]+=(c/M.W)|0;cn[o]++}
-  for(const p of g.players){const i=p.id;if(!cn[i])continue;let a=Math.atan2(sc[i],sx[i]);if(a<0)a+=2*Math.PI;p.cx=a/(2*Math.PI)*M.W;p.cy=sy[i]/cn[i]}}
+// centro di ogni impero (media circolare in orizzontale, perché la mappa gira su se stessa)
+function centroids(g){const W=g.M.W;for(const p of g.players){if(p.cells<=0)continue;let a=Math.atan2(p.ss,p.sc);if(a<0)a+=2*Math.PI;p.cx=a/(2*Math.PI)*W;p.cy=p.sy/p.cells}}
 function tick(g,dt){if(g.phase!=='play'||g.over)return;g.t+=dt;g.acc+=dt;
-  for(const p of g.players)if(p.alive)p.troops=Math.min(maxT(p)*1.5,p.troops+rate(p,p.human?1:(DIFF[p.diff]||DIFF.normale).grow)*dt);
+  for(const p of g.players)if(p.alive){const cap=maxT(p)*1.5;if(p.troops<cap)p.troops=Math.min(cap,p.troops+rate(p,p.human?1:(DIFF[p.diff]||DIFF.normale).grow)*dt)}
   while(g.acc>=.1){g.acc-=.1;stepAttacks(g);stepNavy(g);stepBoats(g);stepShips(g);stepCarts(g)}
   for(const p of g.players)if(!p.human&&p.alive&&g.t>=p.next){p.next=g.t+(DIFF[p.diff]||DIFF.normale).think*(.6+Math.random()*.8);botThink(g,p)}
   while(g.sec<=g.t){g.sec+=1;econ(g);trade(g);caravans(g);navyAI(g);events(g);offers(g);while(g.tradeLog.length&&g.t-g.tradeLog[0][0]>60)g.tradeLog.shift()}
-  if(g.t-g.lastC>=2){g.lastC=g.t;centroids(g)}
+  if(g.t-g.lastC>=.5){g.lastC=g.t;centroids(g)}
   if(g.t-g.lastD>=20){g.lastD=g.t;diplomacy(g)}
   g.floats=g.floats.filter(f=>g.t-f.t<2.5);
   const h=g.players[0];
   if(!h.alive)g.over='sconfitta';
-  else if(h.cells>=g.M.land*.5||g.players.every(p=>p.human||!p.alive))g.over='vittoria'}
+  else if(!g.endless&&(h.cells>=g.M.land*.5||g.players.every(p=>p.human||!p.alive)))g.over='vittoria'}
 
 function rle(arr){let s='';for(let i=0;i<arr.length;){const v=arr[i]+1;let n=1;while(i+n<arr.length&&arr[i+n]+1===v&&n<255)n++;s+=String.fromCharCode(v,n);i+=n}return btoa(s)}
 const MAPV=5;// cambia quando cambia la mappa: i salvataggi vecchi non sono compatibili
-function save(g){return JSON.stringify({v:2,mapV:MAPV,mapW:g.M.W,set:g.set,t:g.t,phase:g.phase,over:g.over,attacks:g.attacks.map(({a,t,troops})=>({a,t,troops})),boats:g.boats,
+function save(g){return JSON.stringify({v:2,mapV:MAPV,mapW:g.M.W,set:g.set,t:g.t,phase:g.phase,over:g.over,endless:!!g.endless,attacks:g.attacks.map(({a,t,troops})=>({a,t,troops})),boats:g.boats,
   bld:[...g.bld],allies:[...g.allies],deals:[...g.deals],truce:g.truce,nextOffer:g.nextOffer,navyId:g.navyId,
   navy:g.navy.map(({id,o,cell,hp})=>({id,o,cell,hp})),hits:g.hits,asked:g.asked,
-  players:g.players.map(({cells,cx,cy,...p})=>p),owner:rle(g.owner),date:Date.now()})}
+  players:g.players.map(({cells,cx,cy,sc,ss,sy,...p})=>p),owner:rle(g.owner),date:Date.now()})}
 function load(mapData,txt){const s=JSON.parse(txt);if(s.mapW!==mapData.W||s.mapV!==MAPV)throw new Error('vecchio');
   const M=makeMap(mapData,s.set.region),g=newGame(M,s.set);
-  Object.assign(g,{t:s.t,sec:Math.ceil(s.t),lastC:s.t,lastD:s.t,phase:s.phase,over:s.over,attacks:s.attacks,boats:s.boats||[],
+  Object.assign(g,{endless:!!s.endless,t:s.t,sec:Math.ceil(s.t),lastC:s.t,lastD:s.t,phase:s.phase,over:s.over,attacks:s.attacks,boats:s.boats||[],
     allies:watchSet(g,new Set(s.allies)),deals:watchSet(g,new Set(s.deals||[])),truce:s.truce||{},nextOffer:s.nextOffer||s.t+60,navyId:s.navyId||0,
     navy:(s.navy||[]).map(w=>({...w,path:null,prog:0,next:0,tgt:-1,fire:-9})),hits:s.hits||{},asked:s.asked||{}});
   for(const[c,t]of s.bld)place(g,c,t);
-  for(const p of s.players){g.players.push({mods:[],nextEv:s.t+60,...p,cells:0,cx:0,cy:0});g.border.push(new Set())}
+  for(const p of s.players){g.players.push({mods:[],nextEv:s.t+60,...p,cells:0,cx:0,cy:0,sc:0,ss:0,sy:0});g.border.push(new Set());g.coast.push(new Set())}
   const b=atob(s.owner);let k=0;for(let i=0;i<b.length;i+=2){const v=b.charCodeAt(i)-1,n=b.charCodeAt(i+1);g.owner.fill(v,k,k+n);k+=n}
-  for(let c=0;c<M.N;c++)if(g.owner[c]>=0)g.players[g.owner[c]].cells++;
+  for(let c=0;c<M.N;c++)if(g.owner[c]>=0){const P=g.players[g.owner[c]],x=c%M.W;P.cells++;P.sc+=M.cosx[x];P.ss+=M.sinx[x];P.sy+=(c/M.W)|0;if(M.coast[c])g.coast[g.owner[c]].add(c)}
   for(let c=0;c<M.N;c++)upd(g,c);centroids(g);return g}
 return{WS,wsCap,wsCount,wsCost,buyWarship,orderShip,answer,truceLeft,hostile,along,PRICE,isPartner,proposeDeal,endDeal,market,B,TYPES,cost,canBuild,build,coastal,propose,breakAlly,isAlly,allyCount,reachable,TREGUA,naval,makeMap,newGame,start,canSpawn,launch,tick,neighbors,save,load,maxT,rate,DIFF};
 })();
