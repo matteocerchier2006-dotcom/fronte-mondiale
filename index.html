@@ -1152,7 +1152,8 @@ function loop(now){const dt=Math.min(.25,(now-last)/1000);last=now;
   if(g){if(!paused&&g.phase==='play'&&!g.over){lag=Math.min(lag+dt*speed,1.5);const t0=performance.now();
       while(lag>=.05&&performance.now()-t0<10){const s=Math.min(lag,.1);Logic.tick(g,s);lag-=s;if(g.over)break}
       aT+=dt;if(aT>30){aT=0;save('fm_auto')}}
-    if(g.dirty.length&&now-lastFlush>66){flush();lastFlush=now}// la mappa si ridisegna al massimo 15 volte al secondohT+=dt;if(hT>.25){hT=0;hud()}
+    if(g.dirty.length&&now-lastFlush>66){flush();lastFlush=now}/* la mappa si ridisegna al massimo 15 volte al secondo */
+    hT+=dt;if(hT>.25){hT=0;hud()}
     while(g.events.length)toast(g.events.shift());while(g.notices.length)showNote(g.notices.shift());if(g.over&&!endShown)showEnd()}
   draw();requestAnimationFrame(loop)}
 document.addEventListener('visibilitychange',()=>{if(document.hidden)save('fm_auto')});
