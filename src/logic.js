@@ -6,7 +6,9 @@ const DIFF={facile:{grow:.8,thr:.55,frac:.25,think:3,aggrT:1200,defH:1.5},normal
 const TREGUA=0,RANGE=400,REACH=60,SPAWN_R=12,TRADE_D=430;
 // prezzi del mercato (oro per unità)
 const WS={cost:900,k:1.25,hp:100,range:10,speed:.12,upkeep:2};// navi da guerra
-const TER_COST=[1,2.5,1.8],TER_SLOW=[0,.6,.35];// pianura, montagna, fiume: costo e rallentamento della conquista
+// terreno: 0 pianura, 1 montagna, 2 fiume, 3 lago, 4 collina, 5 vetta/ghiaccio, 6 deserto — costo e rallentamento della conquista
+const TER_COST=[1,2.5,1.8,1,1.4,3,1],TER_SLOW=[0,.6,.35,0,.25,.7,0];
+const TER_NAME=['pianura','montagna','fiume','lago','collina','vetta','deserto'];
 const PRICE={cibo:{buy:2,sell:1.1},beni:{buy:4,sell:2.2}};
 const B={citta:{n:'Città',cost:1500,k:1.4,d:'+15% truppe max, +10 oro/s'},fattoria:{n:'Fattoria',cost:600,k:1.3,d:'+25 cibo/s'},
   fabbrica:{n:'Fabbrica',cost:1000,k:1.35,d:'+12 beni/s, +3 oro/s'},porto:{n:'Porto',cost:1200,k:1.4,d:'navi commerciali e da guerra, va sulla costa'},
@@ -49,7 +51,7 @@ const cost=(p,t)=>Math.round(B[t].cost*B[t].k**(p.nb[t]||0));
 function watchSet(g,S){const a=S.add.bind(S),d=S.delete.bind(S);S.add=k=>{if(!S.has(k))bump(g);return a(k)};S.delete=k=>{const r=d(k);if(r)bump(g);return r};return S}
 function newGame(M,set){
   const g={M,set,t:0,acc:0,sec:0,owner:new Int16Array(M.N).fill(-1),players:[],attacks:[],boats:[],ships:[],border:[],coast:[],dirty:[],events:[],floats:[],
-    navy:[],navyId:0,tanks:[],capLost:[],forts:[],fortOf:new Int32Array(M.N).fill(-1),truce:{},notices:[],offer:null,nextOffer:70,tradeLog:[],bld:new Map(),near:new Uint8Array(M.N),allies:new Set(),deals:new Set(),carts:[],hits:{},asked:{},paths:new Map(),phase:'spawn',over:null,lastC:-1,lastD:0};
+    navy:[],navyId:0,tanks:[],rail:new Uint8Array(M.N),rails:[],trains:[],railGen:0,capLost:[],forts:[],fortOf:new Int32Array(M.N).fill(-1),truce:{},notices:[],offer:null,nextOffer:70,tradeLog:[],bld:new Map(),near:new Uint8Array(M.N),allies:new Set(),deals:new Set(),carts:[],hits:{},asked:{},paths:new Map(),phase:'spawn',over:null,lastC:-1,lastD:0};
   g.allies=watchSet(g,g.allies);g.deals=watchSet(g,g.deals);return g}
 function addPlayer(g,name,human,diff){const id=g.players.length;
   g.players.push({id,name,human,diff,troops:0,cells:0,alive:true,next:Math.random()*2,nextBuild:5+Math.random()*10,cx:0,cy:0,sc:0,ss:0,sy:0,
@@ -404,7 +406,7 @@ function tkTake(g,k,c){const A=g.players[k.o],o=g.owner[c];if(o===k.o||isAlly(g,
 function stepTanks(g){const{M}=g,W=M.W,R2=TK.range*TK.range,F2=FORT_RANGE*FORT_RANGE;
   const d2=(a,b)=>{let dx=Math.abs(a%W-b%W);dx=Math.min(dx,W-dx);const dy=((a/W)|0)-((b/W)|0);return dx*dx+dy*dy};
   for(const k of g.tanks){if(k.hp<=0)continue;const A=g.players[k.o];
-    if(k.path){const prev=Math.floor(k.prog);k.prog+=.1/TK.speed;const i=Math.min(k.path.length-1,Math.floor(k.prog));
+    if(k.path){const prev=Math.floor(k.prog);k.prog+=.1/TK.speed*(g.rail[k.cell]?3:1);/* sui binari va 3 volte più veloce */const i=Math.min(k.path.length-1,Math.floor(k.prog));
       for(let j=prev+1;j<=i;j++){const c=k.path[j];
         if(!tkTake(g,k,c)){k.path=null;if(A.human)g.events.push(A.troops<50?'Carro fermo: truppe finite':'Carro fermo: strada bloccata');break}
         k.cell=c;for(let q=0;q<4;q++){const n=M.nb[c*4+q];if(n>=0&&M.country[n]&&g.owner[n]!==k.o)tkTake(g,k,n)}}// apre un corridoio largo 3
@@ -433,6 +435,45 @@ function tankAI(g){const{M}=g,W=M.W;let searches=0;// al massimo 2 ricerche di p
     const dist=c=>{let dx=Math.abs(c%W-k.cell%W);dx=Math.min(dx,W-dx);return dx+Math.abs(((c/W)|0)-((k.cell/W)|0))};
     if(goal<0||dist(goal)>160){const c=Math.round(tgt.cy)*W+((Math.round(tgt.cx)%W)+W)%W;if(g.owner[c]===tgt.id&&dist(c)<=160)goal=c}
     if(goal<0)continue;searches++;const p=astar(g,[k.cell],goal,tkPass(g,P.id),12000);if(p){k.path=p;k.prog=0}}}
+
+// ---- ferrovie: binari tra i tuoi edifici, treni visibili che portano merci ----
+const RAIL={base:250,perCell:6,trainSpeed:.035,maxTrains:70};
+const STATION=t=>t==='citta'||t==='capitale'||t==='fattoria'||t==='fabbrica'||t==='porto';
+// progetto di una linea: percorso sul tuo territorio (o alleato); i tratti già costruiti non si pagano
+function planRail(g,p,a,b){const{M}=g;if(a===b)return{ok:false,msg:'Scegli un edificio diverso'};
+  for(const c of[a,b])if(g.owner[c]!==p||!STATION(g.bld.get(c)))return{ok:false,msg:'Collega due tuoi edifici: città, capitale, fattoria, fabbrica o porto'};
+  const path=astar(g,[a],b,n=>M.country[n]&&(g.owner[n]===p||isAlly(g,p,g.owner[n])),40000);
+  if(!path)return{ok:false,msg:'Non c\'è un collegamento via terra sul tuo territorio'};
+  let cost=RAIL.base;for(const c of path)if(!g.rail[c])cost+=RAIL.perCell*TER_COST[M.ter[c]];
+  return{ok:true,path,cost:Math.round(cost)}}
+function buildRail(g,p,a,b){const r=planRail(g,p,a,b);if(!r.ok)return r;const P=g.players[p];
+  if(P.gold<r.cost)return{ok:false,msg:'Oro insufficiente ('+r.cost+')'};
+  P.gold-=r.cost;for(const c of r.path)g.rail[c]=1;g.rails.push({a,b,path:r.path});g.railGen=(g.railGen||0)+1;
+  return{ok:true,msg:'Ferrovia costruita: '+r.path.length+' tratti',cost:r.cost}}
+function railPath(g,a,b,o){const k='r'+a+'>'+b,okc=c=>g.rail[c]&&isPartner(g,o,g.owner[c]),old=g.paths.get(k);
+  if(old!==undefined&&old.gen===g.railGen&&(old.p===null||old.p.every(okc)))return old.p;
+  const p=astar(g,[a],b,okc,30000);g.paths.set(k,{p,gen:g.railGen});return p}
+function trains(g){if(g.trains.length>=RAIL.maxTrains||!g.rails.length)return;const{M}=g,W=M.W,st=[];
+  for(const[c,t]of g.bld)if(g.rail[c]&&STATION(t)&&g.owner[c]>=0)st.push(c);
+  let made=0,news=0;
+  for(const a of st){if(made>=3||Math.random()>1/8)continue;const o=g.owner[a],ax=a%W,ay=(a/W)|0;
+    const ds=st.filter(b=>{if(b===a||!isPartner(g,o,g.owner[b]))return false;let dx=Math.abs(b%W-ax);dx=Math.min(dx,W-dx);return dx+Math.abs(((b/W)|0)-ay)<400});
+    if(!ds.length)continue;const b=ds[(Math.random()*ds.length)|0],k='r'+a+'>'+b;
+    if(!g.paths.has(k)||g.paths.get(k).gen!==g.railGen){if(news>=2)continue;news++}
+    const path=railPath(g,a,b,o);if(!path||path.length<4)continue;
+    const kind={fattoria:'cibo',fabbrica:'beni',porto:'beni',citta:'oro',capitale:'oro'}[g.bld.get(a)];
+    g.trains.push({from:a,to:b,o,path,kind,start:g.t,eta:g.t+path.length*RAIL.trainSpeed+.5,col:g.players[o].col});made++}}
+function stepTrains(g){for(const tr of g.trains){const n=tr.path.length,i=Math.min(n-1,Math.floor((g.t-tr.start)/(tr.eta-tr.start)*(n-1)));
+    if(!isPartner(g,tr.o,g.owner[tr.path[i]])){tr.done=true;continue}// linea tagliata dal nemico
+    if(g.t<tr.eta)continue;tr.done=true;const b=g.owner[tr.to];if(!isPartner(g,tr.o,b))continue;
+    const v=Math.round((tr.kind==='oro'?20:tr.kind==='cibo'?40:30)+n*(tr.kind==='oro'?.5:.4));
+    earn(g,b,v,tr.to,tr.kind);if(b!==tr.o)earn(g,tr.o,Math.round(v*.5),tr.from,'oro')}
+  g.trains=g.trains.filter(t=>!t.done)}
+// i bot collegano la capitale ai loro edifici, una linea alla volta
+function botRails(g,P){if(P.human||!P.alive||g.t<(P.nextRail||0))return;P.nextRail=g.t+35+Math.random()*30;
+  if(P.gold<1500)return;let cap=-1;const st=[];for(const[c,t]of g.bld)if(g.owner[c]===P.id&&STATION(t)){if(t==='capitale')cap=c;else if(!g.rail[c])st.push(c)}
+  if(cap<0||!st.length)return;const W=g.M.W,d=c=>{let dx=Math.abs(c%W-cap%W);dx=Math.min(dx,W-dx);return dx+Math.abs(((c/W)|0)-((cap/W)|0))};
+  st.sort((x,y)=>d(x)-d(y));const b=st[0];if(d(b)>220)return;const r=planRail(g,P.id,cap,b);if(r.ok&&r.cost<P.gold*.5)buildRail(g,P.id,cap,b)}
 
 // ---- eventi casuali ----
 function fireEvent(g,P){const unhappy=P.food<=0||P.goods<=0,ws=g.ships.filter(s=>s.o===P.id&&!s.sunk);
@@ -495,9 +536,9 @@ function answer(g,yes){const o=g.offer;if(!o)return null;g.offer=null;const H=g.
 function centroids(g){const W=g.M.W;for(const p of g.players){if(p.cells<=0)continue;let a=Math.atan2(p.ss,p.sc);if(a<0)a+=2*Math.PI;p.cx=a/(2*Math.PI)*W;p.cy=p.sy/p.cells}}
 function tick(g,dt){if(g.phase!=='play'||g.over)return;g.t+=dt;g.acc+=dt;
   for(const p of g.players)if(p.alive){const cap=maxT(p)*1.5;if(p.troops<cap)p.troops=Math.min(cap,p.troops+rate(p,p.human?1:(DIFF[p.diff]||DIFF.normale).grow)*dt)}
-  while(g.acc>=.1){g.acc-=.1;stepAttacks(g);stepNavy(g);stepTanks(g);stepBoats(g);stepShips(g);stepCarts(g)}
+  while(g.acc>=.1){g.acc-=.1;stepAttacks(g);stepNavy(g);stepTanks(g);stepBoats(g);stepShips(g);stepCarts(g);stepTrains(g)}
   for(const p of g.players)if(!p.human&&p.alive&&g.t>=p.next){p.next=g.t+(DIFF[p.diff]||DIFF.normale).think*(.6+Math.random()*.8);botThink(g,p)}
-  while(g.sec<=g.t){g.sec+=1;econ(g);trade(g);caravans(g);navyAI(g);tankAI(g);events(g);offers(g);while(g.capLost.length){const P=g.players[g.capLost.pop()];centroids(g);newCapital(g,P)}while(g.tradeLog.length&&g.t-g.tradeLog[0][0]>60)g.tradeLog.shift()}
+  while(g.sec<=g.t){g.sec+=1;econ(g);trade(g);caravans(g);navyAI(g);tankAI(g);trains(g);for(const P of g.players)botRails(g,P);events(g);offers(g);while(g.capLost.length){const P=g.players[g.capLost.pop()];centroids(g);newCapital(g,P)}while(g.tradeLog.length&&g.t-g.tradeLog[0][0]>60)g.tradeLog.shift()}
   if(g.t-g.lastC>=.5){g.lastC=g.t;centroids(g)}
   if(g.t-g.lastD>=20){g.lastD=g.t;diplomacy(g)}
   g.floats=g.floats.filter(f=>g.t-f.t<2.5);
@@ -505,24 +546,29 @@ function tick(g,dt){if(g.phase!=='play'||g.over)return;g.t+=dt;g.acc+=dt;
   if(!h.alive)g.over='sconfitta';
   else if(!g.endless&&(h.cells>=g.M.land*.5||g.players.every(p=>p.human||!p.alive)))g.over='vittoria'}
 
+// percorsi salvati come differenze tra celle vicine (molto più corti)
+function rleCells(p){if(!p.length)return'';const out=[p[0]];for(let i=1;i<p.length;i++)out.push(p[i]-p[i-1]);return out.join(',')}
+function unrleCells(s){if(!s)return[];const v=s.split(',').map(Number);for(let i=1;i<v.length;i++)v[i]+=v[i-1];return v}
 function rle(arr){let s='';for(let i=0;i<arr.length;){const v=arr[i]+1;let n=1;while(i+n<arr.length&&arr[i+n]+1===v&&n<255)n++;s+=String.fromCharCode(v,n);i+=n}return btoa(s)}
 const MAPV=5;// cambia quando cambia la mappa: i salvataggi vecchi non sono compatibili
 function save(g){return JSON.stringify({v:2,mapV:MAPV,mapW:g.M.W,set:g.set,t:g.t,phase:g.phase,over:g.over,endless:!!g.endless,attacks:g.attacks.map(({a,t,troops})=>({a,t,troops})),boats:g.boats,
   bld:[...g.bld],allies:[...g.allies],deals:[...g.deals],truce:g.truce,nextOffer:g.nextOffer,navyId:g.navyId,
-  navy:g.navy.map(({id,o,cell,hp})=>({id,o,cell,hp})),tanks:g.tanks.map(({id,o,cell,hp})=>({id,o,cell,hp})),hits:g.hits,asked:g.asked,
+  navy:g.navy.map(({id,o,cell,hp})=>({id,o,cell,hp})),tanks:g.tanks.map(({id,o,cell,hp})=>({id,o,cell,hp})),rails:g.rails.map(r=>({a:r.a,b:r.b,p:rleCells(r.path)})),hits:g.hits,asked:g.asked,
   players:g.players.map(({cells,cx,cy,sc,ss,sy,...p})=>p),owner:rle(g.owner),date:Date.now()})}
 function load(mapData,txt){const s=JSON.parse(txt);if(s.mapW!==mapData.W||s.mapV!==MAPV)throw new Error('vecchio');
   const M=makeMap(mapData,s.set.region),g=newGame(M,s.set);
   Object.assign(g,{endless:!!s.endless,t:s.t,sec:Math.ceil(s.t),lastC:s.t,lastD:s.t,phase:s.phase,over:s.over,attacks:s.attacks,boats:s.boats||[],
     allies:watchSet(g,new Set(s.allies)),deals:watchSet(g,new Set(s.deals||[])),truce:s.truce||{},nextOffer:s.nextOffer||s.t+60,navyId:s.navyId||0,
+    rails:(s.rails||[]).map(r=>({a:r.a,b:r.b,path:unrleCells(r.p)})),
     navy:(s.navy||[]).map(w=>({...w,path:null,prog:0,next:0,tgt:-1,fire:-9})),tanks:(s.tanks||[]).map(k=>({...k,path:null,prog:0,next:s.t+3,tgt:-1,fire:-9})),hits:s.hits||{},asked:s.asked||{}});
   for(const[c,t]of s.bld)place(g,c,t);
+  for(const r of g.rails)for(const c of r.path)g.rail[c]=1;
   for(const p of s.players){g.players.push({mods:[],nextEv:s.t+60,...p,cells:0,cx:0,cy:0,sc:0,ss:0,sy:0});g.border.push(new Set());g.coast.push(new Set())}
   const b=atob(s.owner);let k=0;for(let i=0;i<b.length;i+=2){const v=b.charCodeAt(i)-1,n=b.charCodeAt(i+1);g.owner.fill(v,k,k+n);k+=n}
   for(let c=0;c<M.N;c++)if(g.owner[c]>=0){const P=g.players[g.owner[c]],x=c%M.W;P.cells++;P.sc+=M.cosx[x];P.ss+=M.sinx[x];P.sy+=(c/M.W)|0;if(M.coast[c])g.coast[g.owner[c]].add(c)}
   for(let c=0;c<M.N;c++)upd(g,c);centroids(g);
   for(const P of g.players){P.nb.forte=P.nb.forte||0;P.nb.capitale=P.nb.capitale||0;if(P.alive&&!P.nb.capitale)newCapital(g,P)}// salvataggi di prima delle capitali
   return g}
-return{TK,FORT_RANGE,COVER,tkCap,tkCount,tkCost,buyTank,orderTank,defMul,WS,wsCap,wsCount,wsCost,buyWarship,orderShip,answer,truceLeft,hostile,along,PRICE,isPartner,proposeDeal,endDeal,market,B,TYPES,cost,canBuild,build,coastal,propose,breakAlly,isAlly,allyCount,reachable,TREGUA,naval,makeMap,newGame,start,canSpawn,launch,tick,neighbors,save,load,maxT,rate,DIFF};
+return{RAIL,STATION,planRail,buildRail,TER_COST,TER_NAME,TK,FORT_RANGE,COVER,tkCap,tkCount,tkCost,buyTank,orderTank,defMul,WS,wsCap,wsCount,wsCost,buyWarship,orderShip,answer,truceLeft,hostile,along,PRICE,isPartner,proposeDeal,endDeal,market,B,TYPES,cost,canBuild,build,coastal,propose,breakAlly,isAlly,allyCount,reachable,TREGUA,naval,makeMap,newGame,start,canSpawn,launch,tick,neighbors,save,load,maxT,rate,DIFF};
 })();
 if(typeof module!=='undefined')module.exports=Logic;

@@ -96,3 +96,36 @@ for y in range(H):
         v=grid2[y,x];t=ter[y,x]
         q[x,y]=(20,40,90) if v==0 else (120,100,80) if t==1 else (70,140,220) if t==2 else (220,210,170)
 img2.crop((1000,80,1700,450)).save('terrain_preview.png')
+
+# ---- terreno dalle altitudini reali (ETOPO1 10', fatiando-data, CC-BY) ----
+# codici: 0 pianura, 1 montagna, 2 fiume, 3 lago, 4 collina, 5 vetta, 6 deserto
+import h5py
+from scipy.interpolate import RegularGridInterpolator
+f=h5py.File('dem/topo.nc','r');Z=f['topography'][:].astype(np.float32);la=f['latitude'][:];lo=f['longitude'][:]
+interp=RegularGridInterpolator((la,lo),Z)
+lats=84-(np.arange(H)+.5)/H*142;lons=-180+(np.arange(W)+.5)/W*360
+LA,LO=np.meshgrid(lats,lons,indexing='ij');E=interp(np.stack([LA,LO],-1))
+ds=Image.new('L',(W*S,H*S),0);dd=ImageDraw.Draw(ds)
+for g,p in geoms('ne/ne_50m_geography_regions_polys.geojson',{'Desert'}):
+    for poly in polys(g):
+        ring=poly[0]
+        if max(abs(ring[k][0]-ring[k-1][0]) for k in range(1,len(ring)))>180: continue
+        dd.polygon([px(*c[:2]) for c in ring],fill=1)
+DS=blocks(ds,8)
+land=grid2>0
+T=np.zeros((H,W),np.uint8)
+MT_E=1300
+T[land&(E>=300)]=4
+T[land&DS&(E<MT_E)]=6
+T[land&(E>=MT_E)]=1
+T[land&((E>=3200)|((LA>=60)&(E>=1000)))]=5   # vette e calotte di ghiaccio (Groenlandia)
+T[land&RV&(E<MT_E)]=2
+T[LK&(grid>0)]=3
+m=json.load(open('map.json'));m['ter']=rle_arr(T);json.dump(m,open('map.json','w'))
+from collections import Counter
+print('terreno',{k:int(v) for k,v in zip(*np.unique(T[land],return_counts=True))})
+COL={0:(168,198,128),4:(122,158,94),1:(150,150,150),5:(232,234,236),2:(110,160,205),6:(226,206,150),3:(44,92,138)}
+pv=np.zeros((H,W,3),np.uint8);pv[:]=(15,43,74)
+for k,c in COL.items(): pv[(T==k)&(land|(T==3))]=c
+Image.fromarray(pv).crop((1100,120,1500,360)).resize((800,480),Image.NEAREST).save('terrain_eu.png')
+Image.fromarray(pv).resize((1200,474)).save('terrain_world.png')

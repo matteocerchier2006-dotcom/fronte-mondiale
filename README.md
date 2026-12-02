@@ -8,7 +8,8 @@ Si può installare come app: su Android, dal menu del gioco, con "Installa come 
 
 ## Cosa c'è
 
-- **Mappa reale**: stati, montagne, fiumi e laghi presi da Natural Earth. Montagne e fiumi rendono gli attacchi più costosi e più lenti.
+- **Mappa reale**: stati, fiumi, laghi e deserti da Natural Earth; altitudini reali da ETOPO1. Pianure verdi, colline verde scuro, montagne grigie, vette e ghiacciai bianchi: più è alto, più l'attacco costa ed è lento.
+- **Ferrovie**: colleghi i tuoi edifici con i binari. I treni portano oro, cibo e beni, e i carri armati sui binari corrono 3 volte più veloci.
 - **Conquista**: ti espandi via terra, oppure via mare con barche che si vedono attraversare il mare.
 - **Economia**: città, fattorie, fabbriche e porti producono oro, cibo e beni. Senza cibo o beni l'esercito cresce piano e scoppiano ribellioni.
 - **Commercio**: navi mercantili e carri visibili tra i tuoi edifici e quelli dei partner. C'è anche un mercato per comprare e vendere.
@@ -46,3 +47,4 @@ Per rigenerare la mappa servono Python 3 con Pillow e numpy, più i dati Natural
 `node tools/topo2geo.js && python3 tools/raster.py && python3 tools/translate.py`.
 
 Dati geografici: [Natural Earth](https://www.naturalearthdata.com/), di pubblico dominio.
+Altitudini: ETOPO1 (NOAA, pubblico dominio) nella griglia a 10 minuti d'arco di [Fatiando a Terra](https://github.com/fatiando-data/earth-topography-10arcmin), licenza CC-BY 4.0. Per rigenerare il terreno serve `dem/topo.nc` da quel repository, più i pacchetti Python h5py e scipy.
