@@ -146,9 +146,11 @@ function market(g,p,what,qty){const P=g.players[p],pr=PRICE[what],f=what==='cibo
   qty=-qty;if(P[f]<qty)return{ok:false,msg:'Non hai abbastanza '+what};const v=Math.floor(qty*pr.sell);P[f]-=qty;P.gold+=v;return{ok:true,msg:'Venduti '+qty+' '+what+' per '+v+' oro'}}
 function breakAlly(g,a,b){if(!g.allies.delete(key(a,b)))return{ok:false,msg:'Non siete alleati'};
   if(g.players[a].human)g.players[a].betray++;return{ok:true,msg:'Alleanza con '+g.players[b].name+' rotta'}}
-function diplomacy(g){const ps=g.players;
+function diplomacy(g){const ps=g.players;let lead=-1,lc=0;for(const P of ps)if(P.alive&&P.cells>lc){lc=P.cells;lead=P.id}
+  g.leader=lc>g.M.land*.2?lead:-1;
+  if(g.leader>=0&&ps[g.leader].human&&!g.coalNote){g.coalNote=true;g.notices.push({title:'Coalizione contro di te',text:'Sei diventato l\'impero più grande: gli altri ti guardano con sospetto e tenderanno ad allearsi tra loro e ad attaccarti.',good:false})}
   for(const P of ps){if(P.human||!P.alive||Math.random()>.12)continue;
-    const opts=[...neighbors(g,P.id).keys()].filter(o=>o>=0&&!ps[o].human&&!isAlly(g,P.id,o)&&g.t-(g.hits[key(P.id,o)]??-1e9)>=60&&allyCount(g,o)<3);
+    const opts=[...neighbors(g,P.id).keys()].filter(o=>o>=0&&!ps[o].human&&o!==g.leader&&P.id!==g.leader&&!isAlly(g,P.id,o)&&g.t-(g.hits[key(P.id,o)]??-1e9)>=60&&allyCount(g,o)<3);
     if(!opts.length)continue;const o=opts[(Math.random()*opts.length)|0];
     if(Math.random()<.5&&allyCount(g,P.id)<3)g.allies.add(key(P.id,o));else if(!g.deals.has(key(P.id,o)))g.deals.add(key(P.id,o))}
   for(const k of[...g.deals]){const[a,b]=k.split('-').map(Number);if(!ps[a].alive||!ps[b].alive)g.deals.delete(k)}
@@ -156,7 +158,7 @@ function diplomacy(g){const ps=g.players;
     if(!A.alive||!Bp.alive){g.allies.delete(k);continue}
     const H=A.human?A:Bp.human?Bp:null,O=H===A?Bp:A;
     if(H){if(O.cells>H.cells*2&&Math.random()<.04){g.allies.delete(k);g.events.push(O.name+' ha rotto l\'alleanza con te!')}}
-    else if(Math.max(A.cells,Bp.cells)>3*Math.min(A.cells,Bp.cells)&&Math.random()<.05)g.allies.delete(k)}}
+    else if((Math.max(A.cells,Bp.cells)>3*Math.min(A.cells,Bp.cells)&&Math.random()<.05)||((a===g.leader||b===g.leader)&&Math.random()<.1))g.allies.delete(k)}}
 
 // ---- combattimento ----
 function neighbors(g,p,fresh){const ch=g.nbc||(g.nbc=[]),e=ch[p];if(!fresh&&e&&g.t-e.t<.5)return new Map(e.m);
@@ -168,7 +170,7 @@ function launch(g,p,t,frac){const P=g.players[p];if(!P.alive||t===p)return{ok:fa
   if(truceLeft(g,p,t))return{ok:false,msg:'Cessate il fuoco con '+g.players[t].name+' ancora per '+Math.ceil(truceLeft(g,p,t))+' s'};
   if(!neighbors(g,p,P.human).has(t))return{ok:false,msg:'Non confina con te'};
   const n=Math.floor(P.troops*frac);if(n<10)return{ok:false,msg:'Truppe insufficienti'};
-  P.troops-=n;if(t>=0){g.hits[key(p,t)]=g.t;dealBroken(g,p,t)}
+  P.troops-=n;if(t>=0){g.hits[key(p,t)]=g.t;dealBroken(g,p,t);g.players[t].lastAtk={id:p,t:g.t}}
   const a=g.attacks.find(a=>a.a===p&&a.t===t);if(a)a.troops+=n;else g.attacks.push({a:p,t,troops:n});
   return{ok:true,n}}
 function dealBroken(g,a,b){if(g.deals.delete(key(a,b))&&(g.players[a].human||g.players[b].human))g.events.push('Accordo commerciale con '+g.players[g.players[a].human?b:a].name+' annullato')}
@@ -199,11 +201,19 @@ function botThink(g,P){const d=DIFF[P.diff]||DIFF.normale;if(P.troops<maxT(P)*d.
   const s=neighbors(g,P.id);for(const o of s.keys())if(isAlly(g,P.id,o)||truceLeft(g,P.id,o))s.delete(o);
   if(s.has(0)&&Math.random()>Math.min(1,g.t/d.aggrT))s.delete(0);// all'inizio ti lasciano crescere
   if(!s.size){if(Math.random()<.3)naval(g,P.id,-1,d.frac+.1);return}let t=null;
-  if(s.has(-1)&&(Math.random()<.95||P.cells<400))t=-1;
-  else{let best=1e18;for(const o of s.keys()){if(o<0)continue;const Q=g.players[o],score=Q.troops/Math.max(1,Q.cells)*(Q.human?1.35:1);
+  const la=P.lastAtk,frac=d.frac+Math.random()*.15;
+  // 1) contrattacco: chi mi ha appena attaccato, se confina ed è alla mia portata
+  if(la&&g.t-la.t<25&&s.has(la.id)&&g.players[la.id].alive&&P.troops>g.players[la.id].troops*.6&&Math.random()<.75)t=la.id;
+  // 2) terre libere finché ce ne sono
+  else if(s.has(-1)&&(Math.random()<.95||P.cells<400))t=-1;
+  // 3) il vicino più debole; il leader del mondo è un bersaglio preferito (coalizione)
+  else{let best=1e18;for(const o of s.keys()){if(o<0)continue;const Q=g.players[o],den=Q.troops/Math.max(1,Q.cells);
+      const score=den*(Q.human?1.35:1)*(o===g.leader?.6:1);
       if(score<best&&(Q.troops<P.troops*(P.diff==='difficile'?1.2:.8)))best=score,t=o}}
+  // niente attacchi suicidi: servono truppe per almeno una ventina di caselle
+  if(t!==null&&t>=0){const Q=g.players[t],den=Q.troops/Math.max(1,Q.cells);if(P.troops*frac<(12+den*2)*20)t=null}
   if(t===null&&P.troops>maxT(P)*.85){let best=1e18;for(const o of s.keys()){if(o<0)continue;const Q=g.players[o],den=Q.troops/Math.max(1,Q.cells);if(den<best)best=den,t=o}}
-  if(t===null)return;launch(g,P.id,t,d.frac+Math.random()*.15)}
+  if(t===null)return;launch(g,P.id,t,frac)}
 // il punto toccato è raggiungibile via terra a breve distanza?
 function reachable(g,p,cell){const{nb,country,seen}=g.M,t=g.owner[cell],dep=new Map([[cell,0]]),q=[cell];seen[cell]=1;let ok=false;
   for(let i=0;i<q.length&&!ok;i++){const c=q[i],d=dep.get(c);if(d>=REACH)continue;for(let k=0;k<4;k++){const n=nb[c*4+k];if(n<0||!country[n]||seen[n])continue;
@@ -226,7 +236,7 @@ function naval(g,p,cell,frac){const{M}=g,{nb,country,dist,par}=M,P=g.players[p];
     if(cell<0&&best>=0)break}
   if(best<0)return{ok:false,msg:'Nessuna costa raggiungibile via mare (troppo lontana)'};
   const path=[];for(let w=bw;w>=0;w=par[w])path.push(w);path.reverse();path.push(best);
-  P.troops-=n;const o=g.owner[best];if(o>=0){g.hits[key(p,o)]=g.t;dealBroken(g,p,o)}
+  P.troops-=n;const o=g.owner[best];if(o>=0){g.hits[key(p,o)]=g.t;dealBroken(g,p,o);g.players[o].lastAtk={id:p,t:g.t}}
   g.boats.push({a:p,cell:best,troops:n,start:g.t,eta:g.t+.8+path.length*.12,path});
   return{ok:true,n,naval:true}}
 function stepBoats(g){for(const b of g.boats){if(b.sunk){b.done=true;continue}if(g.t<b.eta)continue;b.done=true;const A=g.players[b.a];if(!A.alive)continue;
@@ -401,7 +411,7 @@ function tkTake(g,k,c){const A=g.players[k.o],o=g.owner[c];if(o===k.o||isAlly(g,
   if(o>=0&&!hostile(g,k.o,o))return false;
   const D=o>=0?g.players[o]:null,den=D?D.troops/Math.max(1,D.cells):0;
   const cost=(D?(12+den*2)*.8*(D.human?(DIFF[A.diff]||DIFF.normale).defH:1)*defMul(g,c):6)*TER_COST[g.M.ter[c]];
-  if(A.troops<cost)return false;A.troops-=cost;if(D){D.troops=Math.max(0,D.troops-den*.6);g.hits[key(k.o,o)]=g.t;dealBroken(g,k.o,o)}
+  if(A.troops<cost)return false;A.troops-=cost;if(D){D.troops=Math.max(0,D.troops-den*.6);g.hits[key(k.o,o)]=g.t;dealBroken(g,k.o,o);D.lastAtk={id:k.o,t:g.t}}
   setOwner(g,c,k.o);if(D&&D.cells===0)kill(g,D,A);return true}
 function stepTanks(g){const{M}=g,W=M.W,R2=TK.range*TK.range,F2=FORT_RANGE*FORT_RANGE;
   const d2=(a,b)=>{let dx=Math.abs(a%W-b%W);dx=Math.min(dx,W-dx);const dy=((a/W)|0)-((b/W)|0);return dx*dx+dy*dy};
@@ -442,7 +452,7 @@ const STATION=t=>t==='citta'||t==='capitale'||t==='fattoria'||t==='fabbrica'||t=
 // progetto di una linea: percorso sul tuo territorio (o alleato); i tratti già costruiti non si pagano
 function planRail(g,p,a,b){const{M}=g;if(a===b)return{ok:false,msg:'Scegli un edificio diverso'};
   for(const c of[a,b])if(g.owner[c]!==p||!STATION(g.bld.get(c)))return{ok:false,msg:'Collega due tuoi edifici: città, capitale, fattoria, fabbrica o porto'};
-  const path=astar(g,[a],b,n=>M.country[n]&&(g.owner[n]===p||isAlly(g,p,g.owner[n])),40000);
+  const path=astar(g,[a],b,n=>M.country[n]&&(g.owner[n]===p||isAlly(g,p,g.owner[n])),g.players[p].human?250000:40000);
   if(!path)return{ok:false,msg:'Non c\'è un collegamento via terra sul tuo territorio'};
   let cost=RAIL.base;for(const c of path)if(!g.rail[c])cost+=RAIL.perCell*TER_COST[M.ter[c]];
   return{ok:true,path,cost:Math.round(cost)}}
@@ -471,9 +481,10 @@ function stepTrains(g){for(const tr of g.trains){const n=tr.path.length,i=Math.m
   g.trains=g.trains.filter(t=>!t.done)}
 // i bot collegano la capitale ai loro edifici, una linea alla volta
 function botRails(g,P){if(P.human||!P.alive||g.t<(P.nextRail||0))return;P.nextRail=g.t+35+Math.random()*30;
+  if((P.railN||0)>=5)return;
   if(P.gold<1500)return;let cap=-1;const st=[];for(const[c,t]of g.bld)if(g.owner[c]===P.id&&STATION(t)){if(t==='capitale')cap=c;else if(!g.rail[c])st.push(c)}
   if(cap<0||!st.length)return;const W=g.M.W,d=c=>{let dx=Math.abs(c%W-cap%W);dx=Math.min(dx,W-dx);return dx+Math.abs(((c/W)|0)-((cap/W)|0))};
-  st.sort((x,y)=>d(x)-d(y));const b=st[0];if(d(b)>220)return;const r=planRail(g,P.id,cap,b);if(r.ok&&r.cost<P.gold*.5)buildRail(g,P.id,cap,b)}
+  st.sort((x,y)=>d(x)-d(y));const b=st[0];if(d(b)>220)return;const r=planRail(g,P.id,cap,b);if(r.ok&&r.cost<P.gold*.5&&buildRail(g,P.id,cap,b).ok)P.railN=(P.railN||0)+1}
 
 // ---- eventi casuali ----
 function fireEvent(g,P){const unhappy=P.food<=0||P.goods<=0,ws=g.ships.filter(s=>s.o===P.id&&!s.sunk);
@@ -505,7 +516,7 @@ function offers(g){const H=g.players[0];if(!H||!H.alive)return;
     const war=g.t-(g.hits[k]??-1e9)<45,ally=isAlly(g,0,P.id),partner=isPartner(g,0,P.id),tr=truceLeft(g,0,P.id)>0;
     if(war&&!tr&&P.troops<H.troops*1.1)cand.push(['pace',P,3]);
     if(!war&&nbs.has(P.id)&&!partner&&!tr&&P.troops>H.troops*2&&H.gold>300)cand.push(['tributo',P,1.2]);
-    if(!war&&!ally&&allyCount(g,P.id)<3&&allyCount(g,0)<3&&g.t-(g.hits[k]??-1e9)>120&&P.cells<H.cells*3)cand.push(['alleanza',P,1]);
+    if(!war&&!ally&&g.leader!==0&&allyCount(g,P.id)<3&&allyCount(g,0)<3&&g.t-(g.hits[k]??-1e9)>120&&P.cells<H.cells*3)cand.push(['alleanza',P,1]);
     if(!war&&!partner)cand.push(['accordo',P,1.5]);
     if(!war&&partner&&H.inc.f<0&&P.food>400)cand.push(['vendeCibo',P,2]);
     if(!war&&partner&&H.inc.b<0&&P.goods>300)cand.push(['vendeBeni',P,1.5]);
@@ -538,7 +549,7 @@ function tick(g,dt){if(g.phase!=='play'||g.over)return;g.t+=dt;g.acc+=dt;
   for(const p of g.players)if(p.alive){const cap=maxT(p)*1.5;if(p.troops<cap)p.troops=Math.min(cap,p.troops+rate(p,p.human?1:(DIFF[p.diff]||DIFF.normale).grow)*dt)}
   while(g.acc>=.1){g.acc-=.1;stepAttacks(g);stepNavy(g);stepTanks(g);stepBoats(g);stepShips(g);stepCarts(g);stepTrains(g)}
   for(const p of g.players)if(!p.human&&p.alive&&g.t>=p.next){p.next=g.t+(DIFF[p.diff]||DIFF.normale).think*(.6+Math.random()*.8);botThink(g,p)}
-  while(g.sec<=g.t){g.sec+=1;econ(g);trade(g);caravans(g);navyAI(g);tankAI(g);trains(g);for(const P of g.players)botRails(g,P);events(g);offers(g);while(g.capLost.length){const P=g.players[g.capLost.pop()];centroids(g);newCapital(g,P)}while(g.tradeLog.length&&g.t-g.tradeLog[0][0]>60)g.tradeLog.shift()}
+  while(g.sec<=g.t){g.sec+=1;if(g.paths.size>2500){let n=g.paths.size-2000;for(const k of g.paths.keys()){g.paths.delete(k);if(--n<=0)break}}/* rotte in memoria: si tengono le più recenti */econ(g);trade(g);caravans(g);navyAI(g);tankAI(g);trains(g);for(const P of g.players)botRails(g,P);events(g);offers(g);while(g.capLost.length){const P=g.players[g.capLost.pop()];centroids(g);newCapital(g,P)}while(g.tradeLog.length&&g.t-g.tradeLog[0][0]>60)g.tradeLog.shift()}
   if(g.t-g.lastC>=.5){g.lastC=g.t;centroids(g)}
   if(g.t-g.lastD>=20){g.lastD=g.t;diplomacy(g)}
   g.floats=g.floats.filter(f=>g.t-f.t<2.5);
