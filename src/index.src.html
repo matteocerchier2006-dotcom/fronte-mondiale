@@ -317,9 +317,10 @@ function railLine(path,z,step){ctx.beginPath();let first=true,prev=-1;const pts=
 function drawRails(z){if(z<1.2)return;const step=z<3?3:2;ctx.lineJoin='round';ctx.lineCap='round';
   for(const r of g.rails){if(!r.bb){let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;for(const c of r.path){const x=c%M.W,y=(c/M.W)|0;if(x<x0)x0=x;if(x>x1)x1=x;if(y<y0)y0=y;if(y>y1)y1=y}r.bb=[x0,y0,x1,y1]}
     const b=r.bb;if(view.x+(b[2]+1)*z<0||view.x+b[0]*z>innerWidth||view.y+(b[3]+1)*z<0||view.y+b[1]*z>innerHeight)continue;
-    const mine=g.owner[r.a]===0||g.owner[r.b]===0;if(!mine&&z<2.5)continue;ctx.globalAlpha=mine?1:.45;
-    railLine(r.path,z,step);ctx.setLineDash([Math.max(1.5,z*.25),Math.max(2,z*.45)]);ctx.strokeStyle='#5a4636';ctx.lineWidth=Math.max(mine?3:2,z*(mine?.95:.6));ctx.stroke();ctx.setLineDash([]);
-    ctx.strokeStyle='#26221f';ctx.lineWidth=Math.max(1.2,z*(mine?.28:.18));ctx.stroke();ctx.globalAlpha=1}
+    const mine=g.owner[r.a]===0||g.owner[r.b]===0;if(!mine&&z<2.5)continue;
+    if(!mine){railLine(r.path,z,3);ctx.strokeStyle='rgba(40,34,30,.5)';ctx.lineWidth=Math.max(1.2,z*.22);ctx.stroke();continue}// linee altrui: un tratto semplice, leggero da disegnare
+    railLine(r.path,z,step);ctx.setLineDash([Math.max(1.5,z*.25),Math.max(2,z*.45)]);ctx.strokeStyle='#5a4636';ctx.lineWidth=Math.max(3,z*.95);ctx.stroke();ctx.setLineDash([]);
+    ctx.strokeStyle='#26221f';ctx.lineWidth=Math.max(1.2,z*.28);ctx.stroke()}
   if(railPlan){railLine(railPlan.path,z,1);ctx.setLineDash([6,5]);ctx.strokeStyle='#fff';ctx.lineWidth=Math.max(2,z*.5);ctx.stroke();ctx.setLineDash([])}
   ctx.lineCap='butt'}
 // treno: locomotiva e due vagoni orientati lungo i binari
@@ -548,12 +549,12 @@ function showEnd(){endShown=true;save('fm_auto');const h=g.players[0],win=g.over
   const nb=h.nb,blds=nb.citta+nb.fattoria+nb.fabbrica+nb.porto;
   $('eP').textContent=(win?`Hai conquistato il ${(h.cells/M.land*100).toFixed(0)}% delle terre in ${clock(g.t)}.`:`Il tuo impero è caduto dopo ${clock(g.t)}. Riprova con un'altra partenza o un'altra difficoltà.`)+
     ` Edifici: ${blds} · navi da guerra: ${Logic.wsCount(g,0)} · alleati: ${Logic.allyCount(g,0)}.`;$('eCont').hidden=!win;show('ovEnd')}
-let last=performance.now(),hT=0,aT=0,lag=0;
+let last=performance.now(),hT=0,aT=0,lag=0,lastFlush=0;
 function loop(now){const dt=Math.min(.25,(now-last)/1000);last=now;
   if(g){if(!paused&&g.phase==='play'&&!g.over){lag=Math.min(lag+dt*speed,1.5);const t0=performance.now();
       while(lag>=.05&&performance.now()-t0<10){const s=Math.min(lag,.1);Logic.tick(g,s);lag-=s;if(g.over)break}
       aT+=dt;if(aT>30){aT=0;save('fm_auto')}}
-    if(g.dirty.length)flush();hT+=dt;if(hT>.25){hT=0;hud()}
+    if(g.dirty.length&&now-lastFlush>66){flush();lastFlush=now}// la mappa si ridisegna al massimo 15 volte al secondohT+=dt;if(hT>.25){hT=0;hud()}
     while(g.events.length)toast(g.events.shift());while(g.notices.length)showNote(g.notices.shift());if(g.over&&!endShown)showEnd()}
   draw();requestAnimationFrame(loop)}
 document.addEventListener('visibilitychange',()=>{if(document.hidden)save('fm_auto')});
