@@ -1,0 +1,453 @@
+<!DOCTYPE html>
+<html lang="it"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Fronte Mondiale</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Saira+Condensed:wght@500;700;800&family=Saira:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: sala operativa notturna, tesa ma sobria
+   IDEA: tavolo cartografico di uno stato maggiore, pedine colorate sulle terre
+   PICTURE: la mappa reale del mondo a pixel occupa tutto lo schermo
+   COLOUR and TYPE: mare blu profondo, terre color pergamena, rosso per te; Saira Condensed
+   LAYOUT: mappa piena, stato in alto, slider truppe in basso, pannelli centrati */
+:root{color-scheme:dark;--sea:#0f2b4a;--ink:#f3eee0;--panel:rgba(11,19,31,.94);--line:rgba(243,238,224,.16);--red:#d63a2c}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;background:var(--sea);color:var(--ink);font:16px/1.45 Saira,system-ui,sans-serif;overflow:hidden;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
+#map{position:fixed;inset:0;width:100%;height:100%;touch-action:none;display:block}
+.hud{position:fixed;left:0;right:0;top:0;display:grid;gap:4px;padding:max(10px,env(safe-area-inset-top)) 10px 18px;background:linear-gradient(var(--panel) 55%,rgba(11,19,31,0));pointer-events:none}
+.hud>*{pointer-events:auto}
+.stat{font:700 19px/1.1 'Saira Condensed',sans-serif;white-space:nowrap}
+.stat small{display:block;font:500 13px Saira,sans-serif;opacity:.75}
+.hud[hidden]{display:none}
+.r1{display:flex;gap:14px;align-items:center}
+.res{display:flex;gap:14px;font:600 14px Saira,sans-serif;white-space:nowrap;overflow:hidden}.res b{font-family:'Saira Condensed',sans-serif;font-size:16px}.res i{font-style:normal;opacity:.75}.res .neg{color:#ff8a7a;opacity:1}
+.sp{flex:1}
+.hud button{padding:0 10px}
+button{font:700 16px 'Saira Condensed',sans-serif;color:var(--ink);background:rgba(255,255,255,.08);border:1px solid var(--line);border-radius:10px;min-height:44px;min-width:44px;padding:0 14px;cursor:pointer}
+button:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+button:disabled{opacity:.4}
+button.pri{background:var(--red);border-color:var(--red)}
+.bar{position:fixed;left:0;right:0;bottom:0;padding:22px 14px max(14px,env(safe-area-inset-bottom));background:linear-gradient(rgba(11,19,31,0),var(--panel) 40%);display:none;gap:6px}
+.bar.on{display:grid}
+.bar label{display:flex;justify-content:space-between;font:600 15px Saira,sans-serif}
+.bar .go{display:flex;gap:10px;align-items:center}.bar .go p{flex:1}
+input[type=range]{width:100%;height:40px;accent-color:var(--red);margin:0}
+.ov{position:fixed;inset:0;display:none;place-items:center;background:rgba(6,12,22,.6);padding:16px;overflow:auto}
+.ov.on{display:grid}
+.card{width:min(440px,100%);background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:22px;display:grid;gap:14px;box-shadow:0 24px 60px rgba(0,0,0,.55)}
+h1{font:800 48px/1 'Saira Condensed',sans-serif;margin:0}h1 span{color:var(--red)}
+h2{font:800 32px/1.05 'Saira Condensed',sans-serif;margin:0}
+p{margin:0;opacity:.85}.hint{font-size:13px;opacity:.7}
+.seg{display:grid;grid-template-columns:repeat(auto-fit,minmax(78px,1fr));gap:6px}
+.seg button{padding:0 6px}
+.seg button[aria-pressed=true]{background:var(--ink);color:#141414;border-color:var(--ink)}
+.row{display:grid;gap:6px}.row>span{font:600 14px Saira,sans-serif;opacity:.8;display:flex;justify-content:space-between}
+.list{display:grid;gap:8px}
+.slot{display:block;text-align:left;padding:8px 14px}
+.slot small{display:block;font:500 13px Saira,sans-serif;opacity:.75}
+#stack{position:fixed;left:50%;transform:translateX(-50%);top:calc(max(10px,env(safe-area-inset-top)) + 92px);display:grid;gap:8px;justify-items:center;width:min(420px,calc(100vw - 20px));pointer-events:none}
+#stack>*{pointer-events:auto}
+#toast{background:var(--panel);border:1px solid var(--line);padding:10px 16px;border-radius:12px;font-weight:600;opacity:0;transition:opacity .25s;pointer-events:none;width:max-content;max-width:90vw;text-align:center}
+#toast.on{opacity:1}
+#lb{position:fixed;right:10px;top:calc(max(10px,env(safe-area-inset-top)) + 84px);background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:10px 12px;display:none;width:220px;font-size:14px;gap:4px}
+#lb.on{display:grid}
+#lb div{display:flex;gap:8px;justify-content:space-between;white-space:nowrap}#lb b{overflow:hidden;text-overflow:ellipsis}
+.dot{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px;flex:none;align-self:center}
+#act{display:grid;gap:8px}
+.sh-h{display:flex;align-items:center;gap:10px}.sh-h b{font:800 22px/1.1 'Saira Condensed',sans-serif;flex:1}
+.acts{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.acts button{display:block;text-align:left;padding:6px 12px;line-height:1.2}
+.acts button small{display:block;font:500 12px Saira,sans-serif;opacity:.75}
+.acts .wide{grid-column:1/-1}
+.mk{display:grid;grid-template-columns:1fr auto auto;gap:8px;align-items:center}.mk b{font:700 17px 'Saira Condensed',sans-serif}.mk small{display:block;font:500 12px Saira,sans-serif;opacity:.75}
+#toast:not(.on){display:none}
+.note{width:100%;background:var(--panel);border:1px solid var(--line);border-left:5px solid #7cc35a;border-radius:12px;padding:10px 14px;display:grid;gap:2px;animation:drop .3s ease-out}
+.note.bad{border-left-color:var(--red)}.note b{font:800 19px/1.1 'Saira Condensed',sans-serif}.note p{font-size:14px}
+.offer{width:100%;background:#17263a;border:1px solid #6fb3e0;border-radius:14px;padding:12px 14px;display:grid;gap:8px;box-shadow:0 10px 30px rgba(0,0,0,.45)}
+.offer b{font:800 19px/1.1 'Saira Condensed',sans-serif}.offer p{font-size:15px;opacity:1}
+.offer .seg{grid-template-columns:1fr 1fr}.offer i{display:block;height:4px;border-radius:2px;background:#6fb3e0;transform-origin:left}
+.help{display:grid;gap:10px;max-height:60vh;overflow:auto;padding-right:4px}.help p{font-size:15px}.help b{font-family:'Saira Condensed',sans-serif;font-size:17px}
+@keyframes drop{from{transform:translateY(-8px);opacity:0}to{transform:none;opacity:1}}
+@media (prefers-reduced-motion:reduce){#toast{transition:none}.note{animation:none}}
+</style></head><body>
+<canvas id="map"></canvas>
+<div class="hud" id="hud" hidden><div class="r1">
+  <div class="stat" id="sTr">0<small>truppe</small></div>
+  <div class="stat" id="sTe">0%<small>terre</small></div>
+  <div class="stat" id="sTi">00:00<small>tempo</small></div>
+  <div class="sp"></div>
+  <button id="bLb" aria-label="Classifica">Top</button>
+  <button id="bSp" aria-label="Velocità">1×</button>
+  <button id="bMe">Menu</button></div>
+  <div class="res" id="res"></div>
+</div>
+<div id="lb"></div>
+<div class="bar" id="barPlay">
+  <label for="pct"><span>Truppe da inviare</span><b id="pctV">30%</b></label>
+  <input type="range" id="pct" min="5" max="100" step="5" value="30">
+  <div id="act"></div>
+</div>
+<div class="bar" id="barSpawn">
+  <div class="go"><p id="pickTxt">Tocca la mappa per scegliere dove iniziare</p><button class="pri" id="go" disabled>Inizia qui</button></div>
+</div>
+<div id="stack"><div id="offer"></div><div id="notes"></div><div id="toast" role="status"></div></div>
+
+<div class="ov on" id="ovMenu"><div class="card">
+  <h1>Fronte <span>Mondiale</span></h1>
+  <p>Conquista il mondo vero, con montagne e fiumi. Costruisci città, fattorie, fabbriche e porti, commercia, stringi alleanze e comanda la tua flotta. La partita si salva da sola.</p>
+  <button class="pri" id="mNew">Nuova partita</button>
+  <button id="mCont" hidden>Continua</button>
+  <button id="mLoad">Carica partita</button>
+  <button id="mHelp">Come si gioca</button>
+  <button id="mInst" hidden>Installa come app</button>
+  <p class="hint" id="mIos" hidden>Su iPhone: tocca Condividi e poi “Aggiungi alla schermata Home” per averlo come app.</p>
+  <p class="hint" id="mWarn" hidden>Il salvataggio non è disponibile in questo browser.</p>
+</div></div>
+
+<div class="ov" id="ovSetup"><div class="card">
+  <h2>Nuova partita</h2>
+  <div class="row"><span>Mappa</span><div class="seg" id="segRegion"></div></div>
+  <div class="row"><span>Avversari <b id="botsV">20</b></span><input type="range" id="bots" min="2" max="60" value="20"></div>
+  <div class="row"><span>Difficoltà</span><div class="seg" id="segDiff"></div></div>
+  <div class="row"><span>Partenza</span><div class="seg" id="segStart"></div></div>
+  <div class="seg"><button id="sBack">Indietro</button><button class="pri" id="sGo">Scegli dove iniziare</button></div>
+</div></div>
+
+<div class="ov" id="ovLoad"><div class="card">
+  <h2>Carica partita</h2><div class="list" id="loadList"></div>
+  <button id="lBack">Indietro</button>
+</div></div>
+
+<div class="ov" id="ovPause"><div class="card">
+  <h2>Pausa</h2>
+  <button class="pri" id="pRes">Riprendi</button>
+  <div class="list" id="saveList"></div>
+  <button id="pHelp">Come si gioca</button>
+  <div class="seg"><button id="pNew">Nuova</button><button id="pLoad">Carica</button><button id="pMenu">Esci</button></div>
+</div></div>
+
+<div class="ov" id="ovMarket"><div class="card">
+  <h2>Mercato e commercio</h2>
+  <p class="hint" id="mkStock"></p>
+  <div class="list" id="mkRows"></div>
+  <div class="row"><span>Partner commerciali</span><p id="mkPartners" class="hint"></p></div>
+  <p class="hint">Le navi partono dai porti e i carri da fattorie, fabbriche e città verso le città tue o dei partner. Per avere nuovi partner tocca un impero e proponi un accordo commerciale o un'alleanza.</p>
+  <button class="pri" id="mkClose">Torna alla mappa</button>
+</div></div>
+
+<div class="ov" id="ovHelp"><div class="card">
+  <h2>Come si gioca</h2>
+  <div class="help">
+    <p><b>Espanditi.</b> Tocca una terra libera vicina e premi Espanditi. Lo slider decide quante truppe mandi. Se la terra è oltre il mare partono le barche.</p>
+    <p><b>Terreno.</b> Montagne (marroni, a righe) e fiumi (azzurri) costano di più e rallentano gli attacchi: sono ottime difese naturali.</p>
+    <p><b>Costruisci.</b> Tocca il tuo territorio. Fattorie fanno cibo, fabbriche fanno beni, città danno oro e più truppe, porti fanno partire le navi mercantili. Senza cibo o beni l'esercito cresce piano e scoppiano ribellioni.</p>
+    <p><b>Flotta.</b> Tocca un tuo porto e vara una nave da guerra. Toccala per selezionarla, poi tocca il mare per spostarla. Spara da sola a navi e barche di chi non è tuo alleato o partner.</p>
+    <p><b>Diplomazia.</b> Tocca un impero per allearti, firmare un accordo commerciale o attaccarlo. Anche gli altri imperi ti faranno proposte: pace, alleanze, scambi, a volte minacce. Hai 30 secondi per rispondere.</p>
+    <p><b>Commercio.</b> Carri e navi viaggiano tra i tuoi edifici e quelli dei partner e portano oro, cibo e beni. Dal pulsante Mercato compri e vendi.</p>
+    <p><b>Eventi.</b> Raccolti, carestie, tempeste, epidemie: guarda i messaggi in alto.</p>
+  </div>
+  <button class="pri" id="hClose">Ho capito</button>
+</div></div>
+
+<div class="ov" id="ovEnd"><div class="card">
+  <h2 id="eT">Vittoria</h2><p id="eP"></p>
+  <div class="seg"><button id="eMenu">Menu</button><button class="pri" id="eNew">Nuova partita</button></div>
+</div></div>
+
+<script>
+{
+const MAP=/*MAP*/;
+/*LOGIC*/
+const $=id=>document.getElementById(id),cv=$('map'),ctx=cv.getContext('2d');
+const store={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{localStorage.setItem(k,v);return true}catch(e){return false}}};
+const fmt=n=>n<1000?Math.round(n)+'':n<1e6?(n/1000).toFixed(n<1e4?1:0)+'k':(n/1e6).toFixed(1)+'M';
+const clock=t=>{t=Math.floor(t);const h=Math.floor(t/3600),m=Math.floor(t/60)%60,s=t%60;return(h?h+':':'')+String(m).padStart(2,'0')+':'+String(s).padStart(2,'0')};
+const SEA=[15,43,74],SHORE=[34,74,112],LAND=[226,214,178],LINE=[190,176,140],MTN=[201,182,142],MTN2=[176,155,116],RIV=[110,160,205],LAKE=[44,92,138];
+const REG=[['mondo','Mondo'],['europa','Europa'],['africa','Africa'],['americhe','Americhe'],['asia','Asia']];
+const DIF=[['facile','Facile'],['normale','Normale'],['difficile','Difficile']];
+const STA=[['punto','Da un punto'],['stato','Uno stato intero']];
+let set={region:'mondo',bots:20,diff:'normale',start:'punto'};
+try{Object.assign(set,JSON.parse(store.get('fm_set')||'{}'))}catch(e){}
+let sel=-1,selShip=0,actSig='';const esc=t=>String(t).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+let g=null,M=null,off=null,octx=null,img=null,view={z:3,x:0,y:0},speed=1,paused=true,pick=-1,endShown=false;
+
+function show(id){for(const o of document.querySelectorAll('.ov'))o.classList.toggle('on',o.id===id);paused=!!id||!g||g.phase!=='play'}
+let tT=0;function toast(m){if(!m)return;const t=$('toast');t.textContent=m;t.classList.add('on');clearTimeout(tT);tT=setTimeout(()=>t.classList.remove('on'),2200)}
+function seg(el,opts,key){el.innerHTML='';for(const[v,l]of opts){const b=document.createElement('button');b.textContent=l;b.setAttribute('aria-pressed',set[key]===v);
+  b.onclick=()=>{set[key]=v;for(const x of el.children)x.setAttribute('aria-pressed',x===b)};el.appendChild(b)}}
+
+// ---- disegno ----
+function px(c){const o=g.owner[c],i=c*4,d=img.data,t=M.ter[c],hatch=((c%M.W)+((c/M.W)|0))%4===0;let col;
+  if(!M.country[c]){if(t===3)col=LAKE;else{col=SEA;for(let k=0;k<4;k++){const n=M.nb[c*4+k];if(n>=0&&M.country[n]){col=SHORE;break}}}}
+  else if(o<0){col=t===1?(hatch?MTN2:MTN):t===2?RIV:LAND;for(const k of[1,3]){const n=M.nb[c*4+k];if(n>=0&&M.country[n]&&M.country[n]!==M.country[c]){col=LINE;break}}}
+  else{const p=g.players[o].col;let f=g.border[o].has(c)?.6:1;
+    if(t===1)col=[p[0]*f*(hatch?.7:.85),p[1]*f*(hatch?.7:.85),p[2]*f*(hatch?.7:.85)];
+    else if(t===2)col=[(p[0]*f+RIV[0])/2,(p[1]*f+RIV[1])/2,(p[2]*f+RIV[2])/2];
+    else col=[p[0]*f,p[1]*f,p[2]*f]}
+  d[i]=col[0];d[i+1]=col[1];d[i+2]=col[2];d[i+3]=255}
+function initCanvas(){off=document.createElement('canvas');off.width=M.W;off.height=M.H;octx=off.getContext('2d');img=octx.createImageData(M.W,M.H);
+  for(let c=0;c<M.N;c++)px(c);octx.putImageData(img,0,0);g.dirty.length=0}
+function flush(){let x0=1e9,y0=1e9,x1=-1,y1=-1;
+  for(const c of g.dirty){px(c);for(let k=0;k<4;k++){const n=M.nb[c*4+k];if(n>=0)px(n)}const x=c%M.W,y=(c/M.W)|0;if(x<x0)x0=x;if(x>x1)x1=x;if(y<y0)y0=y;if(y>y1)y1=y}
+  g.dirty.length=0;x0=Math.max(0,x0-1);y0=Math.max(0,y0-1);x1=Math.min(M.W-1,x1+1);y1=Math.min(M.H-1,y1+1);
+  octx.putImageData(img,0,0,x0,y0,x1-x0+1,y1-y0+1)}
+function resize(){const d=devicePixelRatio||1;cv.width=innerWidth*d;cv.height=innerHeight*d;clampView()}
+let decor=null;
+function makeDecor(){const W=MAP.W,H=MAP.H,b=atob(MAP.rle),cc=new Uint8Array(W*H);let k=0;for(let i=0;i<b.length;i+=2){cc.fill(b.charCodeAt(i),k,k+b.charCodeAt(i+1));k+=b.charCodeAt(i+1)}
+  const tb=atob(MAP.ter||''),tt=new Uint8Array(W*H);k=0;for(let i=0;i<tb.length;i+=2){tt.fill(tb.charCodeAt(i),k,k+tb.charCodeAt(i+1));k+=tb.charCodeAt(i+1)}
+  const o=document.createElement('canvas');o.width=W;o.height=H;const x=o.getContext('2d'),im=x.createImageData(W,H),d=im.data;
+  for(let c=0;c<W*H;c++){const v=cc[c];let col;if(!v){const sh=(c%W&&cc[c-1])||(c%W<W-1&&cc[c+1])||(c>=W&&cc[c-W])||(c<W*(H-1)&&cc[c+W]);col=sh?SHORE:SEA}
+    else col=(c%W<W-1&&cc[c+1]&&cc[c+1]!==v)||(c<W*(H-1)&&cc[c+W]&&cc[c+W]!==v)?LINE:tt[c]===1?((c%W+((c/W)|0))%4?MTN:MTN2):tt[c]===2?RIV:LAND;
+    if(!v&&tt[c]===3)col=LAKE;d[c*4]=col[0];d[c*4+1]=col[1];d[c*4+2]=col[2];d[c*4+3]=255}
+  x.putImageData(im,0,0);decor={off:o,W,H}}
+function draw(){const d=devicePixelRatio||1,z=view.z;ctx.setTransform(d,0,0,d,0,0);ctx.fillStyle='#0f2b4a';ctx.fillRect(0,0,innerWidth,innerHeight);
+  if(!g){if(decor){const z=Math.max(innerWidth/decor.W,innerHeight/decor.H)*1.1;ctx.imageSmoothingEnabled=false;ctx.globalAlpha=.55;
+      ctx.drawImage(decor.off,innerWidth/2-decor.W*.54*z,innerHeight/2-decor.H*.38*z,decor.W*z,decor.H*z);ctx.globalAlpha=1}return}ctx.imageSmoothingEnabled=false;ctx.drawImage(off,view.x,view.y,M.W*z,M.H*z);
+  if(g.phase==='spawn'&&pick>=0){ctx.fillStyle='rgba(214,58,44,.75)';
+    if(set.start==='stato')for(const c of M.byCountry[M.country[pick]])ctx.fillRect(view.x+(c%M.W)*z,view.y+((c/M.W)|0)*z,z+.5,z+.5);
+    else{ctx.beginPath();ctx.arc(view.x+(pick%M.W+.5)*z,view.y+(((pick/M.W)|0)+.5)*z,12.5*z,0,7);ctx.fill()}}
+  ctx.textAlign='center';ctx.textBaseline='middle';ctx.lineJoin='round';
+  for(let i=1;i<M.label.length;i++){const L=M.label[i];if(!L||g.owner[L.c]>=0)continue;const fs=Math.min(16,Math.sqrt(L.n)*z*.085);if(fs<9.5)continue;
+    const x=view.x+(L.c%M.W+.5)*z,y=view.y+(((L.c/M.W)|0)+.5)*z;if(x<-100||x>innerWidth+100||y<-20||y>innerHeight+20)continue;
+    ctx.font=`600 ${fs}px Saira,sans-serif`;ctx.fillStyle='rgba(70,58,32,.6)';ctx.fillText(M.names[i-1],x,y)}
+  for(const s of g.ships)drawShip(s,z);
+  for(const c of g.carts)drawCart(c,z);
+  for(const w of g.navy)drawWar(w,z);
+  for(const b of g.boats)drawBoat(b,z);
+  if(sel>=0){ctx.strokeStyle='#fff';ctx.lineWidth=2.5;ctx.beginPath();ctx.arc(view.x+(sel%M.W+.5)*z,view.y+(((sel/M.W)|0)+.5)*z,Math.max(9,z*2.5),0,7);ctx.stroke()}
+  for(const p of g.players){if(!p.alive||p.cells<8)continue;const fs=Math.min(30,Math.sqrt(p.cells)*z*.15);if(fs<10)continue;
+    const x=view.x+(p.cx+.5)*z,y=view.y+(p.cy+.5)*z;if(x<-200||x>innerWidth+200||y<-50||y>innerHeight+50)continue;
+    ctx.font=`800 ${fs}px 'Saira Condensed',sans-serif`;ctx.lineWidth=3;ctx.strokeStyle='rgba(0,0,0,.55)';ctx.fillStyle='#fff';
+    ctx.strokeText(p.name,x,y-fs*.45);ctx.fillText(p.name,x,y-fs*.45);
+    const al=!p.human&&Logic.isAlly(g,0,p.id),dl=!p.human&&!al&&Logic.isPartner(g,0,p.id);ctx.font=`600 ${fs*.75}px Saira,sans-serif`;const t=(al?'alleato · ':dl?'accordo · ':'')+fmt(p.troops);
+    if(al)ctx.fillStyle='#a6efa0';if(dl)ctx.fillStyle='#9fd8ff';ctx.strokeText(t,x,y+fs*.45);ctx.fillText(t,x,y+fs*.45)}
+  if(z>=1.6)for(const[c,t]of g.bld){const o=g.owner[c];const x=view.x+(c%M.W+.5)*z,y=view.y+(((c/M.W)|0)+.5)*z;
+    if(x<-30||x>innerWidth+30||y<-30||y>innerHeight+30)continue;drawIcon(t,x,y,Math.max(13,Math.min(30,z*3)),o>=0?g.players[o].col:[150,150,150])}
+  ctx.font="700 15px 'Saira Condensed',sans-serif";ctx.lineWidth=3;
+  for(const f of g.floats){const a=(g.t-f.t)/2.5,x=view.x+(f.c%M.W+.5)*z,y=view.y+(((f.c/M.W)|0)+.5)*z-20-a*30;
+    ctx.globalAlpha=1-a;ctx.strokeStyle='rgba(0,0,0,.6)';ctx.fillStyle='#ffd45c';ctx.strokeText(f.txt,x,y);ctx.fillText(f.txt,x,y)}ctx.globalAlpha=1}
+
+function drawIcon(t,x,y,s,col){const h=s/2;ctx.save();ctx.translate(x,y);
+  ctx.fillStyle='rgba(18,22,30,.88)';ctx.strokeStyle=`rgb(${col})`;ctx.lineWidth=2;ctx.beginPath();ctx.roundRect(-h,-h,s,s,s*.22);ctx.fill();ctx.stroke();
+  ctx.fillStyle='#f3eee0';ctx.strokeStyle='#f3eee0';ctx.lineWidth=Math.max(1.2,s*.08);const u=s/10;
+  if(t==='citta'){ctx.fillRect(-3.5*u,-.5*u,2.2*u,3.5*u);ctx.fillRect(-1*u,-3.2*u,2.2*u,6.2*u);ctx.fillRect(1.6*u,-1.8*u,2*u,4.8*u)}
+  else if(t==='fattoria'){ctx.beginPath();ctx.moveTo(0,3.4*u);ctx.lineTo(0,-3.4*u);ctx.stroke();
+    for(const k of[-2.4,-.6,1.2]){ctx.beginPath();ctx.ellipse(-1.1*u,k*u,1.2*u,.6*u,-.6,0,7);ctx.fill();ctx.beginPath();ctx.ellipse(1.1*u,k*u,1.2*u,.6*u,.6,0,7);ctx.fill()}}
+  else if(t==='fabbrica'){ctx.beginPath();ctx.moveTo(-3.6*u,3.2*u);ctx.lineTo(-3.6*u,-.4*u);ctx.lineTo(-1.6*u,-1.8*u);ctx.lineTo(-1.6*u,-.4*u);ctx.lineTo(.4*u,-1.8*u);ctx.lineTo(.4*u,-.4*u);
+    ctx.lineTo(1.6*u,-.4*u);ctx.lineTo(1.6*u,-3.6*u);ctx.lineTo(3.2*u,-3.6*u);ctx.lineTo(3.2*u,3.2*u);ctx.closePath();ctx.fill()}
+  else{ctx.beginPath();ctx.arc(0,-2.4*u,1*u,0,7);ctx.stroke();ctx.beginPath();ctx.moveTo(0,-1.4*u);ctx.lineTo(0,3.2*u);ctx.moveTo(-1.8*u,-.6*u);ctx.lineTo(1.8*u,-.6*u);ctx.stroke();
+    ctx.beginPath();ctx.arc(0,.6*u,2.8*u,.35,Math.PI-.35);ctx.stroke()}
+  ctx.restore()}
+function wPos(w,z){let a=w.cell,b=w.cell,u=0;if(w.path){const i=Math.min(w.path.length-1,Math.floor(w.prog));a=w.path[i];b=w.path[Math.min(w.path.length-1,i+1)];u=w.prog-i}
+  const x0=view.x+(a%M.W+.5)*z,y0=view.y+(((a/M.W)|0)+.5)*z,x1=view.x+(b%M.W+.5)*z,y1=view.y+(((b/M.W)|0)+.5)*z;return[x0+(x1-x0)*u,y0+(y1-y0)*u,x1<x0]}
+function drawWar(w,z){const[x,y,left]=wPos(w,z);if(x<-60||x>innerWidth+60||y<-60||y>innerHeight+60)return;const P=g.players[w.o],s=Math.max(16,Math.min(30,z*3.4)),me=w.id===selShip;
+  if(me){ctx.setLineDash([5,6]);ctx.strokeStyle='rgba(255,255,255,.6)';ctx.lineWidth=1.5;ctx.beginPath();ctx.arc(x,y,Logic.WS.range*z,0,7);ctx.stroke();ctx.setLineDash([]);
+    if(w.path){const e=w.path[w.path.length-1];ctx.strokeStyle='#fff';ctx.lineWidth=2;ctx.beginPath();ctx.arc(view.x+(e%M.W+.5)*z,view.y+(((e/M.W)|0)+.5)*z,6,0,7);ctx.stroke()}}
+  if(g.t-w.fire<.35&&w.tgt>=0){const tx=view.x+(w.tgt%M.W+.5)*z,ty=view.y+(((w.tgt/M.W)|0)+.5)*z;ctx.strokeStyle='#ffd45c';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(tx,ty);ctx.stroke();
+    ctx.fillStyle='rgba(255,140,40,.8)';ctx.beginPath();ctx.arc(tx,ty,4+Math.random()*4,0,7);ctx.fill()}
+  ctx.save();ctx.translate(x,y);if(left)ctx.scale(-1,1);
+  if(me){ctx.strokeStyle='#fff';ctx.lineWidth=2.5;ctx.beginPath();ctx.ellipse(0,s*.08,s*.85,s*.5,0,0,7);ctx.stroke()}
+  ctx.fillStyle='#8f9aa6';ctx.strokeStyle='rgba(0,0,0,.8)';ctx.lineWidth=1.4;
+  ctx.beginPath();ctx.moveTo(-s*.7,0);ctx.lineTo(s*.75,0);ctx.lineTo(s*.5,s*.3);ctx.lineTo(-s*.6,s*.3);ctx.closePath();ctx.fill();ctx.stroke();
+  ctx.fillStyle='#6b7681';ctx.fillRect(-s*.3,-s*.25,s*.45,s*.25);ctx.strokeRect(-s*.3,-s*.25,s*.45,s*.25);
+  ctx.strokeStyle='#3d454e';ctx.lineWidth=Math.max(2,s*.08);ctx.beginPath();ctx.moveTo(s*.15,-s*.14);ctx.lineTo(s*.55,-s*.2);ctx.stroke();
+  ctx.strokeStyle='rgba(0,0,0,.8)';ctx.lineWidth=1.2;ctx.beginPath();ctx.moveTo(-s*.5,0);ctx.lineTo(-s*.5,-s*.6);ctx.stroke();
+  ctx.fillStyle=`rgb(${P.col})`;ctx.fillRect(-s*.5,-s*.6,s*.32,s*.2);ctx.strokeRect(-s*.5,-s*.6,s*.32,s*.2);
+  ctx.restore();
+  if(w.hp<Logic.WS.hp){const bw=s*1.2;ctx.fillStyle='rgba(0,0,0,.6)';ctx.fillRect(x-bw/2,y+s*.45,bw,4);ctx.fillStyle=w.hp>50?'#7cc35a':w.hp>25?'#f0c43c':'#e0533c';ctx.fillRect(x-bw/2,y+s*.45,bw*w.hp/Logic.WS.hp,4)}}
+function drawCart(cr,z){const n=cr.path.length,f=Math.min(1,Math.max(0,(g.t-cr.start)/(cr.eta-cr.start)))*(n-1),i=Math.min(n-2,Math.floor(f)),u=f-i;
+  const a=cr.path[i],b=cr.path[i+1],x0=view.x+(a%M.W+.5)*z,y0=view.y+(((a/M.W)|0)+.5)*z,x1=view.x+(b%M.W+.5)*z,y1=view.y+(((b/M.W)|0)+.5)*z;
+  const x=x0+(x1-x0)*u,y=y0+(y1-y0)*u;if(x<-20||x>innerWidth+20||y<-20||y>innerHeight+20)return;
+  const s=Math.max(9,Math.min(17,z*2.2));ctx.save();ctx.translate(x,y);if(x1<x0)ctx.scale(-1,1);
+  ctx.strokeStyle='rgba(0,0,0,.75)';ctx.lineWidth=1.2;
+  ctx.fillStyle={cibo:'#7cc35a',beni:'#6fb3e0',oro:'#f0c43c'}[cr.kind];ctx.beginPath();ctx.roundRect(-s*.55,-s*.55,s*.8,s*.45,s*.12);ctx.fill();ctx.stroke();
+  ctx.fillStyle=`rgb(${cr.col})`;ctx.fillRect(-s*.6,-s*.1,s*1.15,s*.22);ctx.strokeRect(-s*.6,-s*.1,s*1.15,s*.22);
+  ctx.fillStyle='#1b1b1b';for(const wx of[-s*.35,s*.35]){ctx.beginPath();ctx.arc(wx,s*.2,s*.15,0,7);ctx.fill()}
+  ctx.restore()}
+function drawShip(sh,z){const n=sh.path.length,f=Math.min(1,Math.max(0,(g.t-sh.start)/(sh.eta-sh.start)))*(n-1),i=Math.min(n-2,Math.floor(f)),u=f-i;
+  const a=sh.path[i],b=sh.path[i+1],x0=view.x+(a%M.W+.5)*z,y0=view.y+(((a/M.W)|0)+.5)*z,x1=view.x+(b%M.W+.5)*z,y1=view.y+(((b/M.W)|0)+.5)*z;
+  const x=x0+(x1-x0)*u,y=y0+(y1-y0)*u;if(x<-20||x>innerWidth+20||y<-20||y>innerHeight+20)return;
+  const s=Math.max(9,Math.min(18,z*2.4));ctx.save();ctx.translate(x,y);if(x1<x0)ctx.scale(-1,1);
+  ctx.fillStyle=`rgb(${sh.col})`;ctx.strokeStyle='rgba(0,0,0,.7)';ctx.lineWidth=1.2;
+  ctx.beginPath();ctx.moveTo(-s*.6,0);ctx.lineTo(s*.65,0);ctx.lineTo(s*.45,s*.32);ctx.lineTo(-s*.5,s*.32);ctx.closePath();ctx.fill();ctx.stroke();
+  ctx.fillStyle='#e9b949';ctx.fillRect(-s*.45,-s*.3,s*.35,s*.3);ctx.fillStyle='#7fc6d9';ctx.fillRect(-s*.05,-s*.3,s*.35,s*.3);ctx.strokeRect(-s*.45,-s*.3,s*.75,s*.3);
+  ctx.restore()}
+
+function drawBoat(b,z){const P=g.players[b.a],n=b.path.length;if(!n)return;
+  const f=Math.min(1,Math.max(0,(g.t-b.start)/(b.eta-b.start)))*(n-1),i=Math.min(n-2,Math.floor(f)),u=f-i;
+  const at=c=>[view.x+(c%M.W+.5)*z,view.y+(((c/M.W)|0)+.5)*z];
+  // rotta tratteggiata verso la costa (solo le tue)
+  if(b.a===0){ctx.setLineDash([4,5]);ctx.strokeStyle='rgba(255,255,255,.55)';ctx.lineWidth=1.5;ctx.beginPath();
+    for(let k=Math.max(0,i);k<n;k+=2){const[x,y]=at(b.path[k]);k===Math.max(0,i)?ctx.moveTo(x,y):ctx.lineTo(x,y)}ctx.stroke();ctx.setLineDash([]);
+    const[lx,ly]=at(b.cell);ctx.strokeStyle='#fff';ctx.lineWidth=2;ctx.beginPath();ctx.arc(lx,ly,Math.max(6,z*2),0,7);ctx.stroke()}
+  const[x0,y0]=at(b.path[Math.max(0,i)]),[x1,y1]=at(b.path[Math.min(n-1,i+1)]),x=x0+(x1-x0)*u,y=y0+(y1-y0)*u,ang=Math.atan2(y1-y0,x1-x0);
+  const s=Math.max(14,Math.min(28,z*3.2));ctx.save();ctx.translate(x,y);
+  ctx.fillStyle='rgba(255,255,255,.35)';ctx.beginPath();ctx.ellipse(-Math.cos(ang)*s*.9,-Math.sin(ang)*s*.9,s*.5,s*.18,ang,0,7);ctx.fill();
+  if(Math.cos(ang)<0)ctx.scale(-1,1);
+  ctx.fillStyle=`rgb(${P.col})`;ctx.strokeStyle='rgba(0,0,0,.7)';ctx.lineWidth=1.5;
+  ctx.beginPath();ctx.moveTo(-s*.6,0);ctx.lineTo(s*.6,0);ctx.lineTo(s*.4,s*.3);ctx.lineTo(-s*.45,s*.3);ctx.closePath();ctx.fill();ctx.stroke();
+  ctx.fillStyle='#f3eee0';ctx.beginPath();ctx.moveTo(-s*.05,-s*.05);ctx.lineTo(-s*.05,-s*.75);ctx.lineTo(s*.4,-s*.05);ctx.closePath();ctx.fill();ctx.stroke();
+  ctx.restore();
+  if(s>=12){ctx.font=`700 ${Math.max(11,s*.5)}px 'Saira Condensed',sans-serif`;ctx.lineWidth=3;ctx.strokeStyle='rgba(0,0,0,.6)';ctx.fillStyle='#fff';
+    const t=fmt(b.troops);ctx.strokeText(t,x,y+s*.75);ctx.fillText(t,x,y+s*.75)}}
+
+// ---- vista: trascina e pizzica ----
+const box=()=>M.box,bw=()=>box()[2]-box()[0]+1,bh=()=>box()[3]-box()[1]+1;
+const minZ=()=>Math.min(innerWidth/bw(),innerHeight/bh())*.9;
+function clampView(){if(!M)return;const z=view.z,b=box();
+  view.x=Math.min(innerWidth*.5-b[0]*z,Math.max(innerWidth*.5-(b[2]+1)*z,view.x));
+  view.y=Math.min(innerHeight*.5-b[1]*z,Math.max(innerHeight*.5-(b[3]+1)*z,view.y))}
+function zoomAt(x,y,f){const z=Math.max(minZ(),Math.min(48,view.z*f));f=z/view.z;view.x=x-(x-view.x)*f;view.y=y-(y-view.y)*f;view.z=z;clampView()}
+function centerOn(mx,my,z){view.z=z||view.z;view.x=innerWidth/2-(mx+.5)*view.z;view.y=innerHeight/2-(my+.5)*view.z;clampView()}
+function fitView(){const z=Math.max(innerWidth/bw(),innerHeight/bh(),M.region==='mondo'?4.5:0)*.95,b=box();
+  if(M.region==='mondo')centerOn(M.W*.54,M.H*.3,z);else centerOn((b[0]+b[2])/2,(b[1]+b[3])/2,z)}
+const pts=new Map();let moved=false,st=null,pinch=null;
+const pinchS=()=>{const[a,b]=[...pts.values()];return{cx:(a.x+b.x)/2,cy:(a.y+b.y)/2,d:Math.hypot(a.x-b.x,a.y-b.y)||1}};
+cv.addEventListener('pointerdown',e=>{cv.setPointerCapture(e.pointerId);pts.set(e.pointerId,{x:e.clientX,y:e.clientY});
+  if(pts.size===1){moved=false;st={x:e.clientX,y:e.clientY}}else{moved=true;pinch=pinchS()}});
+cv.addEventListener('pointermove',e=>{const p=pts.get(e.pointerId);if(!p||!M)return;const dx=e.clientX-p.x,dy=e.clientY-p.y;p.x=e.clientX;p.y=e.clientY;
+  if(pts.size===1){if(Math.hypot(e.clientX-st.x,e.clientY-st.y)>8)moved=true;if(moved){view.x+=dx;view.y+=dy;clampView()}}
+  else if(pts.size===2){const s=pinchS();if(pinch){zoomAt(s.cx,s.cy,s.d/pinch.d);view.x+=s.cx-pinch.cx;view.y+=s.cy-pinch.cy;clampView()}pinch=s}});
+const up=e=>{if(!pts.has(e.pointerId))return;pts.delete(e.pointerId);if(pts.size<2)pinch=null;if(!pts.size&&!moved&&e.type==='pointerup')tap(e.clientX,e.clientY)};
+cv.addEventListener('pointerup',up);cv.addEventListener('pointercancel',up);
+cv.addEventListener('wheel',e=>{e.preventDefault();if(M)zoomAt(e.clientX,e.clientY,Math.exp(-e.deltaY*.0015))},{passive:false});
+
+// ---- azioni ----
+const pname=t=>t<0?'terre libere':g.players[t].name;
+function tap(x,y){if(!g)return;const mx=Math.floor((x-view.x)/view.z),my=Math.floor((y-view.y)/view.z);
+  if(mx<0||my<0||mx>=M.W||my>=M.H)return;const c=my*M.W+mx;
+  if(g.phase==='spawn'){if(!Logic.canSpawn(g,c)){toast(M.country[c]?'Zona già occupata':'Scegli un punto sulla terraferma');return}
+    pick=c;$('pickTxt').textContent='Partenza: '+M.names[M.country[c]-1];$('go').disabled=false;return}
+  if(paused||g.over)return;
+  // una tua nave da guerra vicino al dito?
+  let hit=null,hd=26*26;for(const w of g.navy){if(w.o!==0)continue;const[wx,wy]=wPos(w,view.z),d=(wx-x)**2+(wy-y)**2;if(d<hd){hd=d;hit=w}}
+  if(hit){selShip=hit.id;sel=-1;actSig='';sheet();return}
+  if(selShip&&!M.country[c]){const r=Logic.orderShip(g,selShip,c);toast(r.msg);actSig='';sheet();return}
+  selShip=0;
+  if(!M.country[c]){sel=-1;sheet();toast('Quello è mare: tocca una terra');return}
+  sel=c;actSig='';sheet()}
+function attack(c){const t=g.owner[c],f=+$('pct').value/100;
+  if(!Logic.reachable(g,0,c)){const r=Logic.naval(g,0,c,f);if(r.ok||!Logic.neighbors(g,0).has(t)){toast(r.ok?'Barche in viaggio verso '+(t<0?M.names[M.country[c]-1]:pname(t))+': '+fmt(r.n)+' truppe':r.msg);return r.ok}}
+  const r=Logic.launch(g,0,t,f);toast(r.ok?'Attacco a '+pname(t)+': '+fmt(r.n)+' truppe':r.msg);return r.ok}
+// pannello azioni in basso: cambia in base a cosa hai toccato
+function sheet(){const A=$('act');let h;
+  const ship=selShip&&g?g.navy.find(w=>w.id===selShip):null;if(selShip&&!ship)selShip=0;
+  if(ship){h=`<div class="sh-h"><b>Nave da guerra</b><button data-a="close">Chiudi</button></div><p class="hint">Scafo ${Math.round(ship.hp)}% · ${ship.path?'in navigazione':'ferma'} · tocca il mare per spostarla. Spara da sola a navi e barche di chi non è tuo alleato o partner.</p>`+
+    `<div class="acts"><button data-a="home">Torna al porto<small>si ripara lontano dagli scontri</small></button><button data-a="close">Deseleziona<small>torna ai comandi normali</small></button></div>`}
+  else if(!g||sel<0||g.phase!=='play'){h='<div class="sh-h"><p class="hint" style="flex:1">Tocca la mappa per attaccare, allearti o costruire.</p><button data-a="mkt">Mercato</button></div>'}
+  else{const c=sel,o=g.owner[c],cn=M.names[M.country[c]-1],H=g.players[0];
+    const head=(t,i)=>`<div class="sh-h"><b>${esc(t)}</b><button data-a="close">Chiudi</button></div>`+(i?`<p class="hint">${esc(i)}</p>`:'');
+    if(o===0){const b=g.bld.get(c);
+      if(b==='porto'){const n=Logic.wsCount(g,0),cap=Logic.wsCap(H),wc=Logic.wsCost(g,H),e=n>=cap?'Limite di '+cap+' navi: costruisci altri porti':H.gold<wc?'Oro insufficiente ('+wc+')':'';
+        h=head('Porto · '+cn,'Navi da guerra: '+n+' di '+cap+' · mantenimento '+Logic.WS.upkeep+' oro/s ciascuna')+`<div class="acts"><button class="pri wide" data-a="ws" ${e?'disabled':''}>Vara nave da guerra · ${fmt(wc)}<small>${esc(e||'difende le coste, affonda navi e sbarchi nemici')}</small></button></div>`}
+      else if(b)h=head(Logic.B[b].n+' · '+cn,Logic.B[b].d);
+      else h=head('Costruisci qui · '+cn,'Oro: '+fmt(H.gold))+'<div class="acts">'+Logic.TYPES.map(t=>{const e=Logic.canBuild(g,0,c,t);
+        return`<button data-a="b:${t}" ${e?'disabled':''}>${Logic.B[t].n} · ${fmt(Logic.cost(H,t))}<small>${esc(e||Logic.B[t].d)}</small></button>`}).join('')+'</div>'}
+    else if(o<0){const sea=!Logic.reachable(g,0,c);h=head(cn+' · terra libera',M.ter[c]===1?'Montagna: costa 2,5 volte di più e si conquista piano':M.ter[c]===2?'Fiume: costa quasi il doppio da attraversare':'')+`<div class="acts"><button class="pri wide" data-a="atk">${sea?'Sbarca qui':'Espanditi'} con il ${$('pct').value}%<small>${fmt(H.troops*$('pct').value/100)} truppe</small></button></div>`}
+    else{const P=g.players[o],al=Logic.isAlly(g,0,o),dl=!al&&Logic.isPartner(g,0,o),sea=!Logic.reachable(g,0,c);
+      const tl=Logic.truceLeft(g,0,o),tr=M.ter[c]===1?' · montagna':M.ter[c]===2?' · fiume':'';
+      h=head(P.name,`Truppe ${fmt(P.troops)} · Terre ${(P.cells/M.land*100).toFixed(1)}% · ${al?'Alleato':dl?'Accordo commerciale':'Nessun accordo'}${tl?' · tregua '+Math.ceil(tl)+' s':''}${tr}`)+'<div class="acts">'+
+        `<button class="pri" data-a="atk" ${al?'disabled':''}>${sea?'Sbarca':'Attacca'} · ${$('pct').value}%<small>${al?'prima rompi l\'alleanza':fmt(H.troops*$('pct').value/100)+' truppe'}</small></button>`+
+        `<button data-a="${al?'brk':'ally'}">${al?'Rompi alleanza':'Proponi alleanza'}<small>${al?'potrai attaccarlo, ma gli altri si fideranno meno':'niente attacchi tra voi, navi e carri tra voi'}</small></button>`+
+        (al?'':`<button class="wide" data-a="${dl?'nodeal':'deal'}">${dl?'Annulla accordo commerciale':'Proponi accordo commerciale'}<small>${dl?'smetterete di scambiarvi merci':'navi e carri tra voi; potete ancora attaccarvi, ma l\'accordo salta'}</small></button>`)+'</div>'}}
+  if(h===actSig)return;const key=x=>x.replace(/\d[\d.,]*/g,'#');
+  // stessa struttura: aggiorna solo i numeri, così i pulsanti non spariscono sotto il dito
+  if(key(h)===key(actSig)){const T=document.createElement('div');T.innerHTML=h;const a=[A,...A.querySelectorAll('*')],b=[T,...T.querySelectorAll('*')];
+    if(a.length===b.length){for(let i=0;i<a.length;i++){const x=a[i].childNodes,y=b[i].childNodes;for(let j=0;j<x.length&&j<y.length;j++)if(x[j].nodeType===3&&x[j].nodeValue!==y[j].nodeValue)x[j].nodeValue=y[j].nodeValue}
+      actSig=h;return}}
+  actSig=h;A.innerHTML=h}
+$('act').addEventListener('click',e=>{const b=e.target.closest('button');if(!b||!g)return;const a=b.dataset.a,c=sel;
+  if(a==='close'){sel=-1;selShip=0;sheet();return}
+  if(a==='ws'){const r=Logic.buyWarship(g,0,c);toast(r.msg);if(r.ok){selShip=r.ship.id;sel=-1}}
+  if(a==='home'){const w=g.navy.find(x=>x.id===selShip);if(w){let best=-1,bd=1e18;for(const[pc,t]of g.bld){if(t!=='porto'||g.owner[pc]!==0)continue;const d=(pc%M.W-w.cell%M.W)**2+(((pc/M.W)|0)-((w.cell/M.W)|0))**2;if(d<bd){bd=d;best=pc}}
+    if(best<0)toast('Non hai porti');else{let wc=-1;for(let k=0;k<4;k++){const n=M.nb[best*4+k];if(n>=0&&!M.country[n]){wc=n;break}}toast(Logic.orderShip(g,selShip,wc).msg)}}}
+  if(a==='atk'){if(attack(c)){sel=-1}}
+  else if(a==='ally'){const r=Logic.propose(g,0,g.owner[c]);toast(r.msg)}
+  else if(a==='brk'){const r=Logic.breakAlly(g,0,g.owner[c]);toast(r.msg)}
+  else if(a==='deal'){toast(Logic.proposeDeal(g,0,g.owner[c]).msg)}
+  else if(a==='nodeal'){toast(Logic.endDeal(g,0,g.owner[c]).msg)}
+  else if(a==='mkt'){openMarket();return}
+  else if(a.startsWith('b:')){const r=Logic.build(g,0,c,a.slice(2));toast(r.msg);if(r.ok)sel=-1}
+  actSig='';sheet()});
+function bars(){const pl=g&&g.phase==='play';$('barPlay').classList.toggle('on',!!pl);$('barSpawn').classList.toggle('on',!!g&&g.phase==='spawn');$('hud').hidden=!pl;if(!pl)$('lb').classList.remove('on')}
+function newGame(){selShip=0;sel=-1;curOffer=null;$('offer').innerHTML='';$('notes').innerHTML='';store.set('fm_set',JSON.stringify(set));M=Logic.makeMap(MAP,set.region);g=Logic.newGame(M,{...set});
+  initCanvas();fitView();pick=-1;endShown=false;speed=1;$('bSp').textContent='1×';$('go').disabled=true;
+  $('pickTxt').textContent=set.start==='stato'?'Tocca lo stato da cui vuoi partire':'Tocca la mappa per scegliere dove iniziare';show(null);bars()}
+$('go').onclick=()=>{if(pick<0)return;Logic.start(g,pick);const h=g.players[0];centerOn(h.cx,h.cy,Math.max(view.z,7));show(null);bars();save('fm_auto');
+  sel=-1;sheet();toast('Espanditi nelle terre libere e costruisci sul tuo territorio')};
+function save(k){if(!g||g.phase!=='play')return false;return store.set(k,Logic.save(g))}
+function loadKey(k){const s=store.get(k);if(!s)return;selShip=0;curOffer=null;$('offer').innerHTML='';$('notes').innerHTML='';try{g=Logic.load(MAP,s);M=g.M;set={...set,...g.set}}catch(e){toast(e.message==='vecchio'?'Salvataggio di una versione precedente: non compatibile':'Salvataggio non leggibile');return}
+  initCanvas();const h=g.players[0];view.z=Math.max(innerWidth/bw(),innerHeight/bh(),6);centerOn(h.cx,h.cy);endShown=!!g.over;speed=1;$('bSp').textContent='1×';sel=-1;sheet();show(null);bars();toast('Partita caricata')}
+function meta(k){const s=store.get(k);if(!s)return null;try{const d=JSON.parse(s),h=d.players[0];
+  return h.name.replace(/^Tu \(|\)$/g,'')+' · '+clock(d.t)+' · '+new Date(d.date).toLocaleString('it-IT',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})+(d.over?' · finita':'')}catch(e){return null}}
+const KEYS=[['fm_auto','Salvataggio automatico'],['fm_1','Slot 1'],['fm_2','Slot 2'],['fm_3','Slot 3']];
+function slotBtn(label,info,fn){const b=document.createElement('button');b.className='slot';b.textContent=label;const s=document.createElement('small');s.textContent=info;b.appendChild(s);b.onclick=fn;return b}
+function fillLoad(){const L=$('loadList');L.innerHTML='';for(const[k,l]of KEYS){const m=meta(k),b=slotBtn(l,m||'Vuoto',()=>loadKey(k));b.disabled=!m;L.appendChild(b)}}
+function fillSave(){const L=$('saveList');L.innerHTML='';for(const[k,l]of KEYS.slice(1)){const m=meta(k);
+  L.appendChild(slotBtn('Salva in '+l.toLowerCase(),m?'Sovrascrive: '+m:'Vuoto',()=>{toast(save(k)?'Salvato in '+l.toLowerCase():'Salvataggio non riuscito');fillSave()}))}}
+function menu(){curOffer=null;$('offer').innerHTML='';$('notes').innerHTML='';g&&g.phase==='play'&&save('fm_auto');g=null;M=null;bars();const m=meta('fm_auto');$('mCont').hidden=!m||/finita$/.test(m);
+  if(m)$('mCont').textContent='Continua · '+m.split(' · ').slice(0,2).join(' · ');
+  if(!store.set('fm_test','1'))$('mWarn').hidden=false;show('ovMenu')}
+function setup(){seg($('segRegion'),REG,'region');seg($('segDiff'),DIF,'diff');seg($('segStart'),STA,'start');$('bots').value=set.bots;$('botsV').textContent=set.bots;show('ovSetup')}
+$('bots').oninput=e=>{set.bots=+e.target.value;$('botsV').textContent=set.bots};
+$('pct').oninput=e=>{$('pctV').textContent=e.target.value+'%';sheet()};
+$('mNew').onclick=setup;$('mCont').onclick=()=>loadKey('fm_auto');$('mLoad').onclick=()=>{fillLoad();$('lBack').onclick=g?()=>show('ovPause'):menu;show('ovLoad')};
+$('sBack').onclick=()=>g&&g.phase==='play'?show('ovPause'):menu();$('sGo').onclick=newGame;
+$('bMe').onclick=()=>{fillSave();save('fm_auto');show('ovPause')};$('pRes').onclick=()=>show(null);
+$('pNew').onclick=setup;$('pLoad').onclick=()=>{fillLoad();$('lBack').onclick=()=>show('ovPause');show('ovLoad')};$('pMenu').onclick=menu;
+$('bSp').onclick=()=>{speed=speed===1?2:speed===2?3:1;$('bSp').textContent=speed+'×'};
+$('bLb').onclick=()=>{$('lb').classList.toggle('on');hud()};
+$('eMenu').onclick=menu;$('eNew').onclick=setup;
+
+function openMarket(){fillMarket();show('ovMarket')}
+function fillMarket(){const h=g.players[0],P=Logic.PRICE,inc=g.tradeLog.reduce((a,x)=>a+x[1],0);
+  $('mkStock').textContent=`Oro ${fmt(h.gold)} · Cibo ${fmt(h.food)} · Beni ${fmt(h.goods)} · Commercio: +${fmt(inc)} oro nell'ultimo minuto`;
+  const row=(w,lab,st)=>`<div class="mk"><div><b>${lab}</b><small>compri a ${P[w].buy} · vendi a ${P[w].sell} oro</small></div>
+    <button data-m="${w}:100">Compra 100</button><button data-m="${w}:-100" ${st<100?'disabled':''}>Vendi 100</button></div>`;
+  $('mkRows').innerHTML=row('cibo','Cibo',h.food)+row('beni','Beni',h.goods);
+  const ps=g.players.filter(p=>!p.human&&p.alive&&Logic.isPartner(g,0,p.id)).map(p=>p.name+(Logic.isAlly(g,0,p.id)?' (alleato)':' (accordo)'));
+  $('mkPartners').textContent=ps.length?ps.join(', '):'Nessuno: per ora commerci solo tra i tuoi porti e le tue città.'}
+$('mkRows').addEventListener('click',e=>{const b=e.target.closest('button');if(!b||!g)return;const[w,q]=b.dataset.m.split(':');toast(Logic.market(g,0,w,+q).msg);fillMarket()});
+$('mkClose').onclick=()=>show(null);
+// ---- avvisi di eventi e proposte dei bot ----
+function showNote(n){const d=document.createElement('div');d.className='note'+(n.good?'':' bad');d.setAttribute('role','status');
+  const b=document.createElement('b'),p=document.createElement('p');b.textContent=n.title;p.textContent=n.text;d.append(b,p);
+  d.onclick=()=>d.remove();const box=$('notes');box.prepend(d);while(box.children.length>2)box.lastChild.remove();setTimeout(()=>d.remove(),9000)}
+let curOffer=null;
+function renderOffer(){const box=$('offer'),o=g&&g.phase==='play'?g.offer:null;
+  if(o!==curOffer){curOffer=o;box.innerHTML='';if(o){const P=g.players[o.from],d=document.createElement('div');d.className='offer';
+      d.innerHTML=`<b></b><p></p><i></i><div class="seg"><button data-y="0">Rifiuta</button><button class="pri" data-y="1">Accetta</button></div>`;
+      d.querySelector('b').textContent='Proposta da '+P.name;d.querySelector('p').textContent=o.text;box.appendChild(d)}}
+  if(o){const i=box.querySelector('i');if(i)i.style.transform=`scaleX(${Math.max(0,(o.until-g.t)/30)})`}}
+$('offer').addEventListener('click',e=>{const b=e.target.closest('button');if(!b||!g||!g.offer)return;const r=Logic.answer(g,b.dataset.y==='1');if(r)toast(r);renderOffer();actSig='';sheet()});
+$('mHelp').onclick=()=>show('ovHelp');$('pHelp').onclick=()=>show('ovHelp');$('hClose').onclick=()=>g&&g.phase==='play'?show(null):show('ovMenu');
+function hud(){if(!g||g.phase!=='play')return;const h=g.players[0];
+  $('sTr').firstChild.textContent=fmt(h.troops)+' ';$('sTr').lastChild.textContent='+'+fmt(Logic.rate(h,1))+'/s';
+  $('sTe').firstChild.textContent=(h.cells/M.land*100).toFixed(1)+'% ';$('sTi').firstChild.textContent=clock(g.t)+' ';
+  $('sTi').lastChild.textContent=g.players.filter(p=>p.alive).length+' imperi';
+  const sg=v=>Math.abs(v)<.5?'±0':(v<0?'−':'+')+fmt(Math.abs(v)),cl=v=>v<=-.5?' class="neg"':'';
+  $('res').innerHTML=`<span>Oro <b>${fmt(h.gold)}</b> <i>${sg(h.inc.g)}</i></span><span>Cibo <b>${fmt(h.food)}</b> <i${cl(h.inc.f)}>${sg(h.inc.f)}</i></span><span>Beni <b>${fmt(h.goods)}</b> <i${cl(h.inc.b)}>${sg(h.inc.b)}</i></span>`;
+  if(sel>=0||selShip)sheet();renderOffer();
+  if($('lb').classList.contains('on')){const al=g.players.filter(p=>p.alive).sort((a,b)=>b.cells-a.cells),top=al.slice(0,6);if(!top.includes(h)&&h.alive)top.push(h);
+    $('lb').innerHTML='';for(const p of top){const r=document.createElement('div'),n=document.createElement('b'),d=document.createElement('span'),v=document.createElement('span');
+      d.className='dot';d.style.background=`rgb(${p.col})`;n.textContent=(al.indexOf(p)+1)+'. '+p.name+(p.human?'':Logic.isAlly(g,0,p.id)?' · alleato':Logic.isPartner(g,0,p.id)?' · accordo':'');n.prepend(d);v.textContent=(p.cells/M.land*100).toFixed(1)+'%';r.append(n,v);$('lb').appendChild(r)}}}
+function showEnd(){endShown=true;save('fm_auto');const h=g.players[0],win=g.over==='vittoria';$('eT').textContent=win?'Vittoria':'Sconfitta';
+  $('eP').textContent=win?`Hai conquistato il ${(h.cells/M.land*100).toFixed(0)}% delle terre in ${clock(g.t)}.`:`Il tuo impero è caduto dopo ${clock(g.t)}. Riprova con un'altra partenza o un'altra difficoltà.`;show('ovEnd')}
+let last=performance.now(),hT=0,aT=0;
+function loop(now){const dt=Math.min(.25,(now-last)/1000);last=now;
+  if(g){if(!paused&&g.phase==='play'&&!g.over){Logic.tick(g,dt*speed);aT+=dt;if(aT>30){aT=0;save('fm_auto')}}
+    if(g.dirty.length)flush();hT+=dt;if(hT>.25){hT=0;hud()}
+    while(g.events.length)toast(g.events.shift());while(g.notices.length)showNote(g.notices.shift());if(g.over&&!endShown)showEnd()}
+  draw();requestAnimationFrame(loop)}
+document.addEventListener('visibilitychange',()=>{if(document.hidden)save('fm_auto')});
+addEventListener('pagehide',()=>save('fm_auto'));
+/*DEBUG*/
+// installazione come app (solo nella versione pubblicata su GitHub Pages)
+const DIST=/*DIST*/false;let instEv=null;
+addEventListener('beforeinstallprompt',e=>{e.preventDefault();instEv=e;$('mInst').hidden=false});
+$('mInst').onclick=async()=>{if(!instEv)return;instEv.prompt();try{await instEv.userChoice}catch(e){}instEv=null;$('mInst').hidden=true};
+if(DIST&&/iPhone|iPad|iPod/.test(navigator.userAgent)&&!navigator.standalone)$('mIos').hidden=false;
+if(DIST&&'serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
+addEventListener('resize',resize);makeDecor();resize();menu();requestAnimationFrame(loop);
+}
+</script></body></html>

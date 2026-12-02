@@ -1,0 +1,17 @@
+{
+  "name": "fronte-mondiale",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Gioco di strategia per telefono sulla mappa reale del mondo",
+  "scripts": {
+    "build": "DIST=. node src/build.js",
+    "build:artifact": "OUT=artifact.html node src/build.js",
+    "test": "node test/feat.js && node test/allsim.js"
+  },
+  "devDependencies": {
+    "@fontsource/saira": "^5",
+    "@fontsource/saira-condensed": "^5",
+    "topojson-client": "^3",
+    "world-atlas": "^2"
+  }
+}
