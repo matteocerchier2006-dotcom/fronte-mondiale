@@ -32,10 +32,11 @@ html,body{margin:0;height:100%;background:var(--sea);color:var(--ink);font:16px/
 .stat{font:700 19px/1.1 'Saira Condensed',sans-serif;white-space:nowrap}
 .stat small{display:block;font:500 13px Saira,sans-serif;opacity:.75}
 .hud[hidden]{display:none}
-.r1{display:flex;gap:14px;align-items:center}
+.r1{display:flex;gap:10px;align-items:center}
 .res{display:flex;gap:14px;font:600 14px Saira,sans-serif;white-space:nowrap;overflow:hidden}.res b{font-family:'Saira Condensed',sans-serif;font-size:16px}.res i{font-style:normal;opacity:.75}.res .neg{color:#ff8a7a;opacity:1}
 .sp{flex:1}
-.hud button{padding:0 10px}
+.hud button{padding:0 8px;min-width:40px}
+@media(max-width:400px){.stat{font-size:17px}.stat small{font-size:12px}.r1{gap:8px}}
 button{font:700 16px 'Saira Condensed',sans-serif;color:var(--ink);background:rgba(255,255,255,.08);border:1px solid var(--line);border-radius:10px;min-height:44px;min-width:44px;padding:0 14px;cursor:pointer}
 button:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
 button:disabled{opacity:.4}
@@ -74,6 +75,8 @@ p{margin:0;opacity:.85}.hint{font-size:13px;opacity:.7}
 .acts .wide{grid-column:1/-1}
 .mk{display:grid;grid-template-columns:1fr auto auto;gap:8px;align-items:center}.mk b{font:700 17px 'Saira Condensed',sans-serif}.mk small{display:block;font:500 12px Saira,sans-serif;opacity:.75}
 #toast:not(.on){display:none}
+#pauseTag{background:#f0c43c;color:#1b1b1b;font:700 15px 'Saira Condensed',sans-serif;padding:6px 14px;border-radius:20px}#pauseTag[hidden]{display:none}
+#bPa[aria-pressed=true]{background:#f0c43c;color:#1b1b1b;border-color:#f0c43c}
 .note{width:100%;background:var(--panel);border:1px solid var(--line);border-left:5px solid #7cc35a;border-radius:12px;padding:10px 14px;display:grid;gap:2px;animation:drop .3s ease-out}
 .note.bad{border-left-color:var(--red)}.note b{font:800 19px/1.1 'Saira Condensed',sans-serif}.note p{font-size:14px}
 .offer{width:100%;background:#17263a;border:1px solid #6fb3e0;border-radius:14px;padding:12px 14px;display:grid;gap:8px;box-shadow:0 10px 30px rgba(0,0,0,.45)}
@@ -90,6 +93,7 @@ p{margin:0;opacity:.85}.hint{font-size:13px;opacity:.7}
   <div class="stat" id="sTi">00:00<small>tempo</small></div>
   <div class="sp"></div>
   <button id="bLb" aria-label="Classifica">Top</button>
+  <button id="bPa" aria-label="Pausa">II</button>
   <button id="bSp" aria-label="Velocità">1×</button>
   <button id="bMe">Menu</button></div>
   <div class="res" id="res"></div>
@@ -103,7 +107,7 @@ p{margin:0;opacity:.85}.hint{font-size:13px;opacity:.7}
 <div class="bar" id="barSpawn">
   <div class="go"><p id="pickTxt">Tocca la mappa per scegliere dove iniziare</p><button class="pri" id="go" disabled>Inizia qui</button></div>
 </div>
-<div id="stack"><div id="offer"></div><div id="notes"></div><div id="toast" role="status"></div></div>
+<div id="stack"><div id="pauseTag" hidden>In pausa · puoi guardare, costruire e dare ordini</div><div id="offer"></div><div id="notes"></div><div id="toast" role="status"></div></div>
 
 <div class="ov on" id="ovMenu"><div class="card">
   <h1>Fronte <span>Mondiale</span></h1>
@@ -154,6 +158,10 @@ p{margin:0;opacity:.85}.hint{font-size:13px;opacity:.7}
     <p><b>Espanditi.</b> Tocca una terra libera vicina e premi Espanditi. Lo slider decide quante truppe mandi. Se la terra è oltre il mare partono le barche.</p>
     <p><b>Terreno.</b> Montagne (marroni, a righe) e fiumi (azzurri) costano di più e rallentano gli attacchi: sono ottime difese naturali.</p>
     <p><b>Costruisci.</b> Tocca il tuo territorio. Fattorie fanno cibo, fabbriche fanno beni, città danno oro e più truppe, porti fanno partire le navi mercantili. Senza cibo o beni l'esercito cresce piano e scoppiano ribellioni.</p>
+    <p><b>Pausa.</b> Il pulsante II ferma il tempo: puoi guardare la mappa, costruire e dare ordini con calma, poi riprendi con ▶.</p>
+    <p><b>Capitale.</b> La stella dorata è la tua capitale: dà oro, truppe e difesa. Se cade perdi truppe e oro e il governo si sposta. Prendere quella nemica dà bottino.</p>
+    <p><b>Forti.</b> Raddoppiano la difesa in un cerchio intorno a sé e sparano a carri e navi nemiche. Mettili sul confine.</p>
+    <p><b>Carri armati.</b> Tocca una tua città o la capitale e arruola un carro. Toccalo, poi tocca una terra: ci va da solo e conquista quello che attraversa, pagando con le tue truppe. Combatte i carri nemici.</p>
     <p><b>Flotta.</b> Tocca un tuo porto e vara una nave da guerra. Toccala per selezionarla, poi tocca il mare per spostarla. Spara da sola a navi e barche di chi non è tuo alleato o partner.</p>
     <p><b>Diplomazia.</b> Tocca un impero per allearti, firmare un accordo commerciale o attaccarlo. Anche gli altri imperi ti faranno proposte: pace, alleanze, scambi, a volte minacce. Hai 30 secondi per rispondere.</p>
     <p><b>Commercio.</b> Carri e navi viaggiano tra i tuoi edifici e quelli dei partner e portano oro, cibo e beni. Dal pulsante Mercato compri e vendi.</p>
@@ -182,8 +190,13 @@ const WS={cost:900,k:1.25,hp:100,range:10,speed:.12,upkeep:2};// navi da guerra
 const TER_COST=[1,2.5,1.8],TER_SLOW=[0,.6,.35];// pianura, montagna, fiume: costo e rallentamento della conquista
 const PRICE={cibo:{buy:2,sell:1.1},beni:{buy:4,sell:2.2}};
 const B={citta:{n:'Città',cost:1500,k:1.4,d:'+15% truppe max, +10 oro/s'},fattoria:{n:'Fattoria',cost:600,k:1.3,d:'+25 cibo/s'},
-  fabbrica:{n:'Fabbrica',cost:1000,k:1.35,d:'+12 beni/s, +3 oro/s'},porto:{n:'Porto',cost:1200,k:1.4,d:'navi commerciali, va sulla costa'}};
-const TYPES=Object.keys(B);
+  fabbrica:{n:'Fabbrica',cost:1000,k:1.35,d:'+12 beni/s, +3 oro/s'},porto:{n:'Porto',cost:1200,k:1.4,d:'navi commerciali e da guerra, va sulla costa'},
+  forte:{n:'Forte',cost:1200,k:1.35,d:'difesa ×2 nel raggio di 8, spara a carri e navi'},
+  capitale:{n:'Capitale',cost:0,k:1,d:'+15 oro/s, +20% truppe max, difesa ×1,5; se cade perdi truppe e oro'}};
+const TYPES=['citta','fattoria','fabbrica','porto','forte'];// costruibili (la capitale no)
+const COVER={forte:[8,2],capitale:[6,1.5]};// raggio e moltiplicatore di difesa
+const TK={cost:800,k:1.25,troops:1500,hp:100,range:6,speed:.35,upkeep:2};// carri armati
+const FORT_RANGE=8;
 const key=(a,b)=>a<b?a+'-'+b:b+'-'+a;
 
 function makeMap(m,region){
@@ -209,18 +222,19 @@ function makeMap(m,region){
 // costa = confina con il mare (i laghi, ter=3, non contano)
 const coastal=(M,c)=>M.coast[c]===1;
 function hsl(h,s,l){const f=n=>{const k=(n+h*12)%12,a=s*Math.min(l,1-l);return Math.round(255*(l-a*Math.max(-1,Math.min(k-3,9-k,1))))};return[f(0),f(8),f(4)]}
-const maxT=p=>(2000+p.cells*60)*(1+.15*(p.nb?p.nb.citta:0));
+const maxT=p=>(2000+p.cells*60)*(1+(p.nb?.15*p.nb.citta+.2*(p.nb.capitale||0):0));
 const rate=(p,dm)=>Math.max(0,(30+p.cells*1.5)*(1-p.troops/maxT(p))*dm*(p.mult||1));
 const cost=(p,t)=>Math.round(B[t].cost*B[t].k**(p.nb[t]||0));
 
-function watchSet(g,S){const a=S.add.bind(S),d=S.delete.bind(S);S.add=k=>{bump(g);return a(k)};S.delete=k=>{bump(g);return d(k)};return S}
+// alleanze e accordi: la matrice delle relazioni si ricalcola solo se qualcosa cambia davvero
+function watchSet(g,S){const a=S.add.bind(S),d=S.delete.bind(S);S.add=k=>{if(!S.has(k))bump(g);return a(k)};S.delete=k=>{const r=d(k);if(r)bump(g);return r};return S}
 function newGame(M,set){
   const g={M,set,t:0,acc:0,sec:0,owner:new Int16Array(M.N).fill(-1),players:[],attacks:[],boats:[],ships:[],border:[],coast:[],dirty:[],events:[],floats:[],
-    navy:[],navyId:0,truce:{},notices:[],offer:null,nextOffer:70,tradeLog:[],bld:new Map(),near:new Uint8Array(M.N),allies:new Set(),deals:new Set(),carts:[],hits:{},asked:{},paths:new Map(),phase:'spawn',over:null,lastC:-1,lastD:0};
+    navy:[],navyId:0,tanks:[],capLost:[],forts:[],fortOf:new Int32Array(M.N).fill(-1),truce:{},notices:[],offer:null,nextOffer:70,tradeLog:[],bld:new Map(),near:new Uint8Array(M.N),allies:new Set(),deals:new Set(),carts:[],hits:{},asked:{},paths:new Map(),phase:'spawn',over:null,lastC:-1,lastD:0};
   g.allies=watchSet(g,g.allies);g.deals=watchSet(g,g.deals);return g}
 function addPlayer(g,name,human,diff){const id=g.players.length;
   g.players.push({id,name,human,diff,troops:0,cells:0,alive:true,next:Math.random()*2,nextBuild:5+Math.random()*10,cx:0,cy:0,sc:0,ss:0,sy:0,
-    col:human?[214,58,44]:hsl((id*0.618)%1,.42,.55),gold:1000,food:300,goods:150,mult:1,betray:0,mods:[],nextEv:60+Math.random()*60,inc:{g:0,f:0,b:0},nb:{citta:0,fattoria:0,fabbrica:0,porto:0}});
+    col:human?[214,58,44]:hsl((id*0.618)%1,.42,.55),gold:1000,food:300,goods:150,mult:1,betray:0,mods:[],nextEv:60+Math.random()*60,inc:{g:0,f:0,b:0},nb:{citta:0,fattoria:0,fabbrica:0,porto:0,forte:0,capitale:0}});
   g.border.push(new Set());g.coast.push(new Set());return id}
 function upd(g,c){const o=g.owner[c];if(o<0)return;const{nb,country}=g.M;let b=false;
   for(let k=0;k<4;k++){const n=nb[c*4+k];if(n>=0&&country[n]&&g.owner[n]!==o){b=true;break}}
@@ -230,6 +244,12 @@ function setOwner(g,c,p){const o=g.owner[c];if(o===p)return;
   if(o>=0){const O=g.players[o];O.cells--;O.sc-=cx;O.ss-=sx;O.sy-=y;g.border[o].delete(c);g.coast[o].delete(c)}
   g.owner[c]=p;if(p>=0){const P=g.players[p];P.cells++;P.sc+=cx;P.ss+=sx;P.sy+=y;if(M.coast[c])g.coast[p].add(c)}
   upd(g,c);for(let k=0;k<4;k++){const n=g.M.nb[c*4+k];if(n>=0)upd(g,n)}g.dirty.push(c);
+  if(g.bld.has(c)&&g.bld.get(c)==='capitale'&&o>=0){// la capitale caduta diventa una città qualunque
+    const O=g.players[o];O.nb.capitale--;g.bld.set(c,'citta');O.nb.citta++;
+    if(p>=0){const P=g.players[p],loot=Math.round(O.gold*.3);P.gold+=loot;O.gold-=loot;O.troops*=.75;
+      if(O.human)g.events.push('La tua capitale è caduta! '+P.name+' ha preso '+loot+' oro');else if(P.human)g.events.push('Hai conquistato la capitale di '+O.name+': +'+loot+' oro')}
+    else if(O.human)g.events.push('La tua capitale si è ribellata!');
+    g.capLost.push(o)}
   if(g.bld.has(c)){const t=g.bld.get(c);if(o>=0)g.players[o].nb[t]--;if(p>=0)g.players[p].nb[t]++;
     if(o>=0&&g.players[o].human)g.events.push('Hai perso: '+B[t].n);else if(p>=0&&g.players[p].human)g.events.push('Hai conquistato: '+B[t].n)}}
 function canSpawn(g,c){const{M}=g;if(c<0||!M.country[c]||g.owner[c]>=0)return false;
@@ -238,7 +258,18 @@ function spawn(g,p,c){const{M}=g,P=g.players[p];
   if(g.set.start==='stato'){for(const x of M.byCountry[M.country[c]])if(g.owner[x]<0)setOwner(g,x,p);P.troops=maxT(P)*.45}
   else{const cx=c%M.W,cy=(c/M.W)|0,R=SPAWN_R;for(let dy=-R;dy<=R;dy++)for(let dx=-R;dx<=R;dx++){if(dx*dx+dy*dy>R*R)continue;
       const y=cy+dy,x=(cx+dx+M.W)%M.W;if(y<0||y>=M.H)continue;const n=y*M.W+x;if(M.country[n]&&g.owner[n]<0)setOwner(g,n,p)}
-    P.troops=1500}}
+    P.troops=1500}
+  if(!P.nb.capitale){if(g.bld.has(c))g.bld.delete(c);place(g,c,'capitale');P.nb.capitale=1}}
+// nuova capitale: la città più vicina al centro dell'impero, altrimenti una cella libera vicino al centro
+function newCapital(g,P){if(!P.alive||P.cells<=0||P.nb.capitale>0)return;const{M}=g;let best=-1,bd=1e18;
+  const d=c=>{let dx=Math.abs(c%M.W-P.cx);dx=Math.min(dx,M.W-dx);return dx*dx+(((c/M.W)|0)-P.cy)**2};
+  for(const[c,t]of g.bld)if(t==='citta'&&g.owner[c]===P.id&&d(c)<bd){bd=d(c);best=c}
+  if(best>=0){P.nb.citta--;g.bld.delete(best);place(g,best,'capitale');P.nb.capitale=1}
+  else{for(let r=0;r<60&&best<0;r+=2)for(let i=0;i<24&&best<0;i++){const a=i/24*2*Math.PI,x=Math.round(P.cx+Math.cos(a)*r),y=Math.round(P.cy+Math.sin(a)*r);
+      if(y<0||y>=M.H)continue;const c=y*M.W+((x%M.W)+M.W)%M.W;if(g.owner[c]===P.id&&!g.bld.has(c))best=c}
+    if(best<0)for(const c of g.border[P.id]){if(!g.bld.has(c)){best=c;break}}
+    if(best>=0){place(g,best,'capitale');P.nb.capitale=1}}
+  if(best>=0&&P.human)g.notices.push({title:'Nuova capitale',text:'Il governo si è spostato in una nuova capitale. Difendila: dà oro, truppe e difesa.',good:false})}
 function start(g,cell){const{M,set}=g;
   const h=addPlayer(g,'Tu ('+M.names[M.country[cell]-1]+')',true,'normale');spawn(g,h,cell);
   const lands=[];for(let c=0;c<M.N;c+=3)if(M.country[c])lands.push(c);
@@ -336,13 +367,13 @@ function stepAttacks(g){const{nb,country}=g.M;
     for(let i=0;i<a.n&&a.pos<a.list.length;i++){const cell=a.list[a.pos++];if(g.owner[cell]!==a.t){i--;continue}
       const tr=ter[cell];if(tr&&Math.random()<TER_SLOW[tr])continue;// montagne e fiumi rallentano
       let cost=7,den=0;
-      if(D){den=D.troops/Math.max(1,D.cells);cost=(12+den*2)*(D.human?(DIFF[A.diff]||DIFF.normale).defH:1)}cost*=TER_COST[tr];
+      if(D){den=D.troops/Math.max(1,D.cells);const fm=defMul(g,cell);if(fm>1&&Math.random()<.4)continue;cost=(12+den*2)*(D.human?(DIFF[A.diff]||DIFF.normale).defH:1)*fm}cost*=TER_COST[tr];
       if(a.troops<cost){A.troops+=a.troops;a.troops=0;a.done=true;break}
       a.troops-=cost;if(D)D.troops=Math.max(0,D.troops-den*.6);setOwner(g,cell,a.a)}
     if(D&&D.cells===0)kill(g,D,A)}
   g.attacks=g.attacks.filter(a=>!a.done)}
 function kill(g,D,A){if(!D.alive)return;D.alive=false;A.gold+=D.gold*.5;D.gold=0;
-  g.navy=g.navy.filter(w=>w.o!==D.id);for(const b of g.boats)if(b.a===D.id)b.sunk=true;for(const x of g.attacks)if(x.a===D.id)x.done=true;g.events.push(D.human?'Sei stato sconfitto da '+A.name:D.name+' conquistato da '+A.name)}
+  g.navy=g.navy.filter(w=>w.o!==D.id);g.tanks=g.tanks.filter(k=>k.o!==D.id);for(const b of g.boats)if(b.a===D.id)b.sunk=true;for(const x of g.attacks)if(x.a===D.id)x.done=true;g.events.push(D.human?'Sei stato sconfitto da '+A.name:D.name+' conquistato da '+A.name)}
 function botThink(g,P){const d=DIFF[P.diff]||DIFF.normale;if(P.troops<maxT(P)*d.thr)return;
   const s=neighbors(g,P.id);for(const o of s.keys())if(isAlly(g,P.id,o)||truceLeft(g,P.id,o))s.delete(o);
   if(s.has(0)&&Math.random()>Math.min(1,g.t/d.aggrT))s.delete(0);// all'inizio ti lasciano crescere
@@ -379,7 +410,7 @@ function naval(g,p,cell,frac){const{M}=g,{nb,country,dist,par}=M,P=g.players[p];
   return{ok:true,n,naval:true}}
 function stepBoats(g){for(const b of g.boats){if(b.sunk){b.done=true;continue}if(g.t<b.eta)continue;b.done=true;const A=g.players[b.a];if(!A.alive)continue;
     const o=g.owner[b.cell];if(o===b.a||isAlly(g,b.a,o)){A.troops+=b.troops;continue}
-    const D=o>=0?g.players[o]:null,den=D?D.troops/Math.max(1,D.cells):0,cost=(D?12+den*2:7)*3*TER_COST[g.M.ter[b.cell]];
+    const D=o>=0?g.players[o]:null,den=D?D.troops/Math.max(1,D.cells):0,cost=(D?12+den*2:7)*3*TER_COST[g.M.ter[b.cell]]*defMul(g,b.cell);
     if(b.troops<cost){if(D)D.troops=Math.max(0,D.troops-b.troops*.5);if(A.human)g.events.push('Sbarco respinto');continue}
     b.troops-=cost;setOwner(g,b.cell,b.a);if(D&&D.cells===0)kill(g,D,A);
     g.attacks.push({a:b.a,t:o,troops:b.troops})}
@@ -393,25 +424,34 @@ function canBuild(g,p,c,t){const{M}=g,P=g.players[p];
   if(g.near[c])return'Troppo vicino a un altro edificio';
   if(P.gold<cost(P,t))return'Oro insufficiente ('+cost(P,t)+')';return null}
 function build(g,p,c,t){const e=canBuild(g,p,c,t);if(e)return{ok:false,msg:e};const P=g.players[p];
-  P.gold-=cost(P,t);place(g,c,t);P.nb[t]++;return{ok:true,msg:B[t].n+' costruita'.replace('costruita',t==='porto'?'costruito':'costruita')}}
+  P.gold-=cost(P,t);place(g,c,t);P.nb[t]++;return{ok:true,msg:B[t].n+(t==='porto'||t==='forte'?' costruito':' costruita')}}
 function place(g,c,t){const{M}=g,cx=c%M.W,cy=(c/M.W)|0;g.bld.set(c,t);
-  for(let dy=-4;dy<=4;dy++)for(let dx=-4;dx<=4;dx++){const y=cy+dy;if(y>=0&&y<M.H)g.near[y*M.W+(cx+dx+M.W)%M.W]=1}}
+  for(let dy=-4;dy<=4;dy++)for(let dx=-4;dx<=4;dx++){const y=cy+dy;if(y>=0&&y<M.H)g.near[y*M.W+(cx+dx+M.W)%M.W]=1}
+  if(COVER[t]){g.forts.push(c);const R=COVER[t][0];// celle protette: ricordano quale forte/capitale le copre (vale per chi possiede quell'edificio)
+    for(let dy=-R;dy<=R;dy++)for(let dx=-R;dx<=R;dx++){if(dx*dx+dy*dy>R*R)continue;const y=cy+dy;if(y<0||y>=M.H)continue;const n=y*M.W+(cx+dx+M.W)%M.W;
+      if(g.fortOf[n]<0||t==='forte')g.fortOf[n]=c}}}
+// moltiplicatore di difesa della cella c per il suo proprietario
+function defMul(g,c){const f=g.fortOf[c];if(f<0)return 1;const o=g.owner[c];if(o<0||g.owner[f]!==o)return 1;const t=g.bld.get(f);return COVER[t]?COVER[t][1]:1}
 // cerca una cella adatta per un edificio di un bot
 function findSpot(g,P,t){const{M}=g,R=Math.sqrt(P.cells)*.7+4;
+  if(t==='forte'){let i=0;for(const c of g.border[P.id]){if(++i>600)break;if(Math.random()<.8)continue;for(let k=0;k<12;k++){const x=c%M.W+Math.round((Math.random()*2-1)*6),y=((c/M.W)|0)+Math.round((Math.random()*2-1)*6);if(y<0||y>=M.H)continue;const n=y*M.W+((x%M.W)+M.W)%M.W;if(g.owner[n]===P.id&&!canBuild(g,P.id,n,t))return n}}}
   for(let i=0;i<250;i++){const x=Math.round(P.cx+(Math.random()*2-1)*R),y=Math.round(P.cy+(Math.random()*2-1)*R);if(y<0||y>=M.H)continue;
     const c=y*M.W+((x%M.W)+M.W)%M.W;if(g.owner[c]===P.id&&!canBuild(g,P.id,c,t))return c}
   if(t==='porto'){let i=0;for(const c of g.coast[P.id]){if(++i>400)break;if(Math.random()<.7)continue;if(!canBuild(g,P.id,c,t))return c}}
   return-1}
 function econ(g){for(const P of g.players){if(!P.alive)continue;const n=P.nb;
     const fm=P.mods.some(m=>m.k==='food')?.4:1,ws=wsCount(g,P.id);
-    const gi=5+P.cells*.02+n.citta*10+n.fabbrica*3-ws*WS.upkeep,fi=(2+P.cells*.012+n.fattoria*25)*fm-P.troops*.0004,bi=n.fabbrica*12-P.troops*.0002;
+    const tk=tkCount(g,P.id),gi=5+P.cells*.02+n.citta*10+(n.capitale||0)*15+n.fabbrica*3-ws*WS.upkeep-tk*TK.upkeep,fi=(2+P.cells*.012+n.fattoria*25)*fm-P.troops*.0004,bi=n.fabbrica*12-P.troops*.0002;
     P.gold=Math.max(0,P.gold+gi);P.food=Math.max(0,P.food+fi);P.goods=Math.max(0,P.goods+bi);P.inc={g:gi,f:fi,b:bi};
     P.mult=(P.food>0||fi>=0?1.15:.7)*(P.goods>0||bi>=0?1.1:.9);
     if(!P.human&&g.t>=P.nextBuild){P.nextBuild=g.t+10+Math.random()*12;
-      let t=fi<0||P.food<50?'fattoria':bi<0&&P.goods<80?'fabbrica':n.porto<1+n.citta/2&&Math.random()<.5?'porto':Math.random()<.6?'citta':TYPES[(Math.random()*4)|0];
+      let t=fi<0||P.food<50?'fattoria':bi<0&&P.goods<80?'fabbrica':n.porto<1+n.citta/2&&Math.random()<.5?'porto':n.forte<n.citta&&Math.random()<.25?'forte':Math.random()<.6?'citta':TYPES[(Math.random()*4)|0];
       if(P.gold>=cost(P,t)){const c=findSpot(g,P,t);if(c>=0)build(g,P.id,c,t)}}
-    for(const w of g.navy)if(w.o===P.id&&w.hp<WS.hp&&g.t-w.fire>6)w.hp=Math.min(WS.hp,w.hp+2);// riparazione lontano dagli scontri
-    if(!P.human&&n.porto>0&&Math.random()<.015&&wsCount(g,P.id)<Math.min(3,1+Math.floor(n.porto/3))&&P.gold>wsCost(g,P)*1.5){
+    for(const w of g.navy)if(w.o===P.id&&w.hp<WS.hp&&g.t-w.fire>6)w.hp=Math.min(WS.hp,w.hp+2);
+    for(const k of g.tanks)if(k.o===P.id&&k.hp<TK.hp&&g.t-k.fire>6&&!k.path)k.hp=Math.min(TK.hp,k.hp+2);// riparazione lontano dagli scontri
+    if(!P.human&&n.citta+n.capitale>0&&Math.random()<.02&&g.tanks.length<40&&tkCount(g,P.id)<Math.min(3,1+Math.floor(n.citta/3))&&P.gold>tkCost(g,P)*1.5&&P.troops>TK.troops*3){
+      const cs=[];for(const[c,t]of g.bld)if((t==='citta'||t==='capitale')&&g.owner[c]===P.id)cs.push(c);if(cs.length)buyTank(g,P.id,cs[(Math.random()*cs.length)|0])}
+    if(!P.human&&n.porto>0&&Math.random()<.015&&g.navy.length<40&&wsCount(g,P.id)<Math.min(3,1+Math.floor(n.porto/3))&&P.gold>wsCost(g,P)*1.5){
       const ports=[];for(const[c,t]of g.bld)if(t==='porto'&&g.owner[c]===P.id)ports.push(c);if(ports.length)buyWarship(g,P.id,ports[(Math.random()*ports.length)|0])}}}
 
 // ---- commercio: navi tra porti dello stesso impero o di alleati ----
@@ -495,24 +535,85 @@ function stepNavy(g){const{M}=g,W=M.W,R2=WS.range*WS.range;
     let best=null,bd=R2+1,kind=0,bc=-1;
     for(const e of g.navy){if(e===w||e.hp<=0||!hostile(g,w.o,e.o))continue;const d=d2(w.cell,e.cell);if(d<bd){bd=d;best=e;kind=3;bc=e.cell}}
     if(!best)for(const b of g.boats){if(b.sunk||!hostile(g,w.o,b.a))continue;const c=along(b,g.t),d=d2(w.cell,c);if(d<bd){bd=d;best=b;kind=2;bc=c}}
+    if(!best)for(const e of g.tanks){if(e.hp<=0||!hostile(g,w.o,e.o))continue;const d=d2(w.cell,e.cell);if(d<bd){bd=d;best=e;kind=4;bc=e.cell}}
     if(!best)for(const s of g.ships){if(s.sunk||!hostile(g,w.o,s.o))continue;const c=along(s,g.t),d=d2(w.cell,c);if(d<bd){bd=d;best=s;kind=1;bc=c}}
     w.tgt=bc;if(!best)continue;w.fire=g.t;const A=g.players[w.o];
-    if(kind===3){best.hp-=2.5;if(best.hp<=0){g.hits[key(w.o,best.o)]=g.t;navyNote(g,w.o,best.o,'nave da guerra')}}
+    if(kind===4){best.hp-=2;if(best.hp<=0){g.hits[key(w.o,best.o)]=g.t;unitNote(g,w.o,best.o,'carro armato')}}
+    else if(kind===3){best.hp-=2.5;if(best.hp<=0){g.hits[key(w.o,best.o)]=g.t;navyNote(g,w.o,best.o,'nave da guerra')}}
     else if(kind===2){best.troops-=Math.max(20,best.troops*.07);if(best.troops<10){best.sunk=true;g.hits[key(w.o,best.a)]=g.t;navyNote(g,w.o,best.a,'flotta da sbarco')}}
     else{best.hp-=2.5;if(best.hp<=0){best.sunk=true;A.gold+=40;g.hits[key(w.o,best.o)]=g.t;navyNote(g,w.o,best.o,'nave mercantile')}}}
   g.navy=g.navy.filter(w=>w.hp>0)}
 function navyNote(g,a,b,what){const A=g.players[a],Bp=g.players[b];
   if(A.human)g.events.push('Hai affondato una '+what+' di '+Bp.name);else if(Bp.human)g.events.push(A.name+' ha affondato una tua '+what+'!')}
 // i bot pattugliano i propri porti e inseguono le navi ostili vicine
-function navyAI(g){const{M}=g,W=M.W;let ports=null;
-  for(const w of g.navy){const P=g.players[w.o];if(P.human||g.t<w.next||w.path)continue;w.next=g.t+4+Math.random()*4;
+function navyAI(g){const{M}=g,W=M.W;let ports=null,searches=0;
+  for(const w of g.navy){const P=g.players[w.o];if(P.human||g.t<w.next||w.path)continue;if(searches>=3)break;w.next=g.t+4+Math.random()*4;
     let tgt=-1,bd=45*45;
     const cand=[...g.navy.filter(e=>e.hp>0&&hostile(g,w.o,e.o)).map(e=>e.cell),...g.boats.filter(b=>!b.sunk&&hostile(g,w.o,b.a)).map(b=>along(b,g.t))];
     for(const c of cand){let dx=Math.abs(c%W-w.cell%W);dx=Math.min(dx,W-dx);const dy=((c/W)|0)-((w.cell/W)|0),d=dx*dx+dy*dy;if(d<bd){bd=d;tgt=c}}
     if(tgt<0){if(!ports){ports={};for(const[c,t]of g.bld)if(t==='porto'&&g.owner[c]>=0)(ports[g.owner[c]]||(ports[g.owner[c]]=[])).push(c)}
       const my=ports[w.o];if(!my)continue;const pc=my[(Math.random()*my.length)|0];
       for(let i=0;i<30;i++){const x=(pc%W+Math.round((Math.random()*2-1)*20)+W)%W,y=((pc/W)|0)+Math.round((Math.random()*2-1)*20);if(y<0||y>=M.H)continue;const c=y*W+x;if(!M.country[c]){tgt=c;break}}}
-    if(tgt>=0){const p=waterPath(g,w.cell,tgt,120);if(p){w.path=p;w.prog=0}}}}
+    if(tgt>=0){searches++;const p=waterPath(g,w.cell,tgt,6000);if(p){w.path=p;w.prog=0}}}}
+
+// ---- carri armati ----
+const tkCap=P=>2+P.nb.citta+2*(P.nb.capitale||0);
+const tkCount=(g,p)=>{let n=0;for(const k of g.tanks)if(k.o===p)n++;return n};
+const tkCost=(g,P)=>Math.round(TK.cost*TK.k**tkCount(g,P.id));
+function buyTank(g,p,city){const P=g.players[p],t=g.bld.get(city);
+  if((t!=='citta'&&t!=='capitale')||g.owner[city]!==p)return{ok:false,msg:'I carri si arruolano in una tua città o nella capitale'};
+  if(tkCount(g,p)>=tkCap(P))return{ok:false,msg:'Limite di '+tkCap(P)+' carri: costruisci altre città'};
+  const c=tkCost(g,P);if(P.gold<c)return{ok:false,msg:'Oro insufficiente ('+c+')'};
+  if(P.troops<TK.troops*1.2)return{ok:false,msg:'Servono almeno '+Math.round(TK.troops*1.2)+' truppe'};
+  P.gold-=c;P.troops-=TK.troops;const k={id:++g.navyId,o:p,cell:city,hp:TK.hp,path:null,prog:0,next:g.t+3,tgt:-1,fire:-9};g.tanks.push(k);
+  return{ok:true,msg:'Carro armato pronto',tank:k}}
+// un carro passa sulle terre tue, alleate, libere o nemiche (non su quelle di partner commerciali o in tregua)
+const tkPass=(g,o)=>n=>{if(!g.M.country[n])return false;const w=g.owner[n];return w===o||w<0||isAlly(g,o,w)||hostile(g,o,w)};
+function orderTank(g,id,cell){const k=g.tanks.find(x=>x.id===id);if(!k)return{ok:false,msg:'Carro non trovato'};
+  if(!g.M.country[cell])return{ok:false,msg:'I carri vanno sulla terraferma'};
+  const w=g.owner[cell];if(w>=0&&w!==k.o&&!isAlly(g,k.o,w)&&!hostile(g,k.o,w))return{ok:false,msg:truceLeft(g,k.o,w)?'Sei in tregua con '+g.players[w].name:'Hai un accordo commerciale con '+g.players[w].name+': annullalo prima'};
+  const p=astar(g,[k.cell],cell,tkPass(g,k.o),40000);if(!p)return{ok:false,msg:'Il carro non può arrivare lì'};
+  k.path=p;k.prog=0;k.next=g.t+30;const foe=p.some(c=>g.owner[c]!==k.o&&!isAlly(g,k.o,g.owner[c]));
+  return{ok:true,msg:foe?'Carro in marcia: conquisterà le terre lungo la strada':'Carro in marcia'}}
+// conquista della cella c da parte del carro (paga con le truppe del suo impero)
+function tkTake(g,k,c){const A=g.players[k.o],o=g.owner[c];if(o===k.o||isAlly(g,k.o,o))return true;if(!g.M.country[c])return false;
+  if(o>=0&&!hostile(g,k.o,o))return false;
+  const D=o>=0?g.players[o]:null,den=D?D.troops/Math.max(1,D.cells):0;
+  const cost=(D?(12+den*2)*.8*(D.human?(DIFF[A.diff]||DIFF.normale).defH:1)*defMul(g,c):6)*TER_COST[g.M.ter[c]];
+  if(A.troops<cost)return false;A.troops-=cost;if(D){D.troops=Math.max(0,D.troops-den*.6);g.hits[key(k.o,o)]=g.t;dealBroken(g,k.o,o)}
+  setOwner(g,c,k.o);if(D&&D.cells===0)kill(g,D,A);return true}
+function stepTanks(g){const{M}=g,W=M.W,R2=TK.range*TK.range,F2=FORT_RANGE*FORT_RANGE;
+  const d2=(a,b)=>{let dx=Math.abs(a%W-b%W);dx=Math.min(dx,W-dx);const dy=((a/W)|0)-((b/W)|0);return dx*dx+dy*dy};
+  for(const k of g.tanks){if(k.hp<=0)continue;const A=g.players[k.o];
+    if(k.path){const prev=Math.floor(k.prog);k.prog+=.1/TK.speed;const i=Math.min(k.path.length-1,Math.floor(k.prog));
+      for(let j=prev+1;j<=i;j++){const c=k.path[j];
+        if(!tkTake(g,k,c)){k.path=null;if(A.human)g.events.push(A.troops<50?'Carro fermo: truppe finite':'Carro fermo: strada bloccata');break}
+        k.cell=c;for(let q=0;q<4;q++){const n=M.nb[c*4+q];if(n>=0&&M.country[n]&&g.owner[n]!==k.o)tkTake(g,k,n)}}// apre un corridoio largo 3
+      if(k.path&&i>=k.path.length-1)k.path=null}
+    // duello con i carri nemici vicini
+    let best=null,bd=R2+1;for(const e of g.tanks){if(e===k||e.hp<=0||!hostile(g,k.o,e.o))continue;const d=d2(k.cell,e.cell);if(d<bd){bd=d;best=e}}
+    k.tgt=best?best.cell:-1;if(best){k.fire=g.t;best.hp-=3;if(best.hp<=0){g.hits[key(k.o,best.o)]=g.t;unitNote(g,k.o,best.o,'carro armato')}}}
+  // i forti sparano a carri e navi nemiche nel loro raggio (griglia a caselle 16×16 per non confrontare tutto con tutto)
+  if(g.fortGridN!==g.forts.length){g.fortGridN=g.forts.length;g.fortGrid=new Map();for(const f of g.forts){if(g.bld.get(f)!=='forte')continue;const k=((f/W)>>4)*1000+((f%W)>>4);(g.fortGrid.get(k)||g.fortGrid.set(k,[]).get(k)).push(f)}}
+  const shots=new Map();
+  for(const e of [...g.tanks,...g.navy]){if(e.hp<=0)continue;const bx=(e.cell%W)>>4,by=((e.cell/W)|0)>>4;
+    for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++){const fs=g.fortGrid.get((by+dy)*1000+((bx+dx+(W>>4)+1)%((W>>4)+1)));if(!fs)continue;
+      for(const f of fs){const o=g.owner[f];if(o<0||!hostile(g,o,e.o))continue;const d=d2(f,e.cell);if(d>F2)continue;const s=shots.get(f);if(!s||d<s.d)shots.set(f,{d,e})}}}
+  for(const[f,{e}]of shots){const o=g.owner[f];e.hp-=2;(g.fortFire||(g.fortFire={}))[f]={t:g.t,c:e.cell};if(e.hp<=0&&e.hp>-2)unitNote(g,o,e.o,g.navy.includes(e)?'nave da guerra':'carro armato')}
+  g.tanks=g.tanks.filter(k=>k.hp>0&&g.players[k.o].alive)}
+function unitNote(g,a,b,what){const A=g.players[a],Bp=g.players[b];const art=what==='carro armato'?'un':'una';
+  if(A.human)g.events.push('Hai distrutto '+art+' '+what+' di '+Bp.name);else if(Bp.human)g.events.push(A.name+' ha distrutto '+art+(art==='un'?' tuo ':' tua ')+what+'!')}
+// i carri dei bot puntano alla capitale o al centro del vicino ostile più debole
+function tankAI(g){const{M}=g,W=M.W;let searches=0;// al massimo 2 ricerche di percorso al secondo: niente scatti
+  for(const k of g.tanks){const P=g.players[k.o];if(P.human||k.path||g.t<k.next)continue;if(searches>=2)break;k.next=g.t+6+Math.random()*6;
+    const d=DIFF[P.diff]||DIFF.normale;if(P.troops<maxT(P)*d.thr)continue;
+    const s=neighbors(g,P.id);let tgt=null,best=1e18;
+    for(const o of s.keys()){if(o<0||!hostile(g,P.id,o))continue;const Q=g.players[o];if(Q.human&&Math.random()>Math.min(1,g.t/d.aggrT))continue;
+      const den=Q.troops/Math.max(1,Q.cells);if(den<best){best=den;tgt=Q}}
+    if(!tgt)continue;let goal=-1;for(const[c,t]of g.bld)if(t==='capitale'&&g.owner[c]===tgt.id){goal=c;break}
+    const dist=c=>{let dx=Math.abs(c%W-k.cell%W);dx=Math.min(dx,W-dx);return dx+Math.abs(((c/W)|0)-((k.cell/W)|0))};
+    if(goal<0||dist(goal)>160){const c=Math.round(tgt.cy)*W+((Math.round(tgt.cx)%W)+W)%W;if(g.owner[c]===tgt.id&&dist(c)<=160)goal=c}
+    if(goal<0)continue;searches++;const p=astar(g,[k.cell],goal,tkPass(g,P.id),12000);if(p){k.path=p;k.prog=0}}}
 
 // ---- eventi casuali ----
 function fireEvent(g,P){const unhappy=P.food<=0||P.goods<=0,ws=g.ships.filter(s=>s.o===P.id&&!s.sunk);
@@ -575,9 +676,9 @@ function answer(g,yes){const o=g.offer;if(!o)return null;g.offer=null;const H=g.
 function centroids(g){const W=g.M.W;for(const p of g.players){if(p.cells<=0)continue;let a=Math.atan2(p.ss,p.sc);if(a<0)a+=2*Math.PI;p.cx=a/(2*Math.PI)*W;p.cy=p.sy/p.cells}}
 function tick(g,dt){if(g.phase!=='play'||g.over)return;g.t+=dt;g.acc+=dt;
   for(const p of g.players)if(p.alive){const cap=maxT(p)*1.5;if(p.troops<cap)p.troops=Math.min(cap,p.troops+rate(p,p.human?1:(DIFF[p.diff]||DIFF.normale).grow)*dt)}
-  while(g.acc>=.1){g.acc-=.1;stepAttacks(g);stepNavy(g);stepBoats(g);stepShips(g);stepCarts(g)}
+  while(g.acc>=.1){g.acc-=.1;stepAttacks(g);stepNavy(g);stepTanks(g);stepBoats(g);stepShips(g);stepCarts(g)}
   for(const p of g.players)if(!p.human&&p.alive&&g.t>=p.next){p.next=g.t+(DIFF[p.diff]||DIFF.normale).think*(.6+Math.random()*.8);botThink(g,p)}
-  while(g.sec<=g.t){g.sec+=1;econ(g);trade(g);caravans(g);navyAI(g);events(g);offers(g);while(g.tradeLog.length&&g.t-g.tradeLog[0][0]>60)g.tradeLog.shift()}
+  while(g.sec<=g.t){g.sec+=1;econ(g);trade(g);caravans(g);navyAI(g);tankAI(g);events(g);offers(g);while(g.capLost.length){const P=g.players[g.capLost.pop()];centroids(g);newCapital(g,P)}while(g.tradeLog.length&&g.t-g.tradeLog[0][0]>60)g.tradeLog.shift()}
   if(g.t-g.lastC>=.5){g.lastC=g.t;centroids(g)}
   if(g.t-g.lastD>=20){g.lastD=g.t;diplomacy(g)}
   g.floats=g.floats.filter(f=>g.t-f.t<2.5);
@@ -589,19 +690,21 @@ function rle(arr){let s='';for(let i=0;i<arr.length;){const v=arr[i]+1;let n=1;w
 const MAPV=5;// cambia quando cambia la mappa: i salvataggi vecchi non sono compatibili
 function save(g){return JSON.stringify({v:2,mapV:MAPV,mapW:g.M.W,set:g.set,t:g.t,phase:g.phase,over:g.over,endless:!!g.endless,attacks:g.attacks.map(({a,t,troops})=>({a,t,troops})),boats:g.boats,
   bld:[...g.bld],allies:[...g.allies],deals:[...g.deals],truce:g.truce,nextOffer:g.nextOffer,navyId:g.navyId,
-  navy:g.navy.map(({id,o,cell,hp})=>({id,o,cell,hp})),hits:g.hits,asked:g.asked,
+  navy:g.navy.map(({id,o,cell,hp})=>({id,o,cell,hp})),tanks:g.tanks.map(({id,o,cell,hp})=>({id,o,cell,hp})),hits:g.hits,asked:g.asked,
   players:g.players.map(({cells,cx,cy,sc,ss,sy,...p})=>p),owner:rle(g.owner),date:Date.now()})}
 function load(mapData,txt){const s=JSON.parse(txt);if(s.mapW!==mapData.W||s.mapV!==MAPV)throw new Error('vecchio');
   const M=makeMap(mapData,s.set.region),g=newGame(M,s.set);
   Object.assign(g,{endless:!!s.endless,t:s.t,sec:Math.ceil(s.t),lastC:s.t,lastD:s.t,phase:s.phase,over:s.over,attacks:s.attacks,boats:s.boats||[],
     allies:watchSet(g,new Set(s.allies)),deals:watchSet(g,new Set(s.deals||[])),truce:s.truce||{},nextOffer:s.nextOffer||s.t+60,navyId:s.navyId||0,
-    navy:(s.navy||[]).map(w=>({...w,path:null,prog:0,next:0,tgt:-1,fire:-9})),hits:s.hits||{},asked:s.asked||{}});
+    navy:(s.navy||[]).map(w=>({...w,path:null,prog:0,next:0,tgt:-1,fire:-9})),tanks:(s.tanks||[]).map(k=>({...k,path:null,prog:0,next:s.t+3,tgt:-1,fire:-9})),hits:s.hits||{},asked:s.asked||{}});
   for(const[c,t]of s.bld)place(g,c,t);
   for(const p of s.players){g.players.push({mods:[],nextEv:s.t+60,...p,cells:0,cx:0,cy:0,sc:0,ss:0,sy:0});g.border.push(new Set());g.coast.push(new Set())}
   const b=atob(s.owner);let k=0;for(let i=0;i<b.length;i+=2){const v=b.charCodeAt(i)-1,n=b.charCodeAt(i+1);g.owner.fill(v,k,k+n);k+=n}
   for(let c=0;c<M.N;c++)if(g.owner[c]>=0){const P=g.players[g.owner[c]],x=c%M.W;P.cells++;P.sc+=M.cosx[x];P.ss+=M.sinx[x];P.sy+=(c/M.W)|0;if(M.coast[c])g.coast[g.owner[c]].add(c)}
-  for(let c=0;c<M.N;c++)upd(g,c);centroids(g);return g}
-return{WS,wsCap,wsCount,wsCost,buyWarship,orderShip,answer,truceLeft,hostile,along,PRICE,isPartner,proposeDeal,endDeal,market,B,TYPES,cost,canBuild,build,coastal,propose,breakAlly,isAlly,allyCount,reachable,TREGUA,naval,makeMap,newGame,start,canSpawn,launch,tick,neighbors,save,load,maxT,rate,DIFF};
+  for(let c=0;c<M.N;c++)upd(g,c);centroids(g);
+  for(const P of g.players){P.nb.forte=P.nb.forte||0;P.nb.capitale=P.nb.capitale||0;if(P.alive&&!P.nb.capitale)newCapital(g,P)}// salvataggi di prima delle capitali
+  return g}
+return{TK,FORT_RANGE,COVER,tkCap,tkCount,tkCost,buyTank,orderTank,defMul,WS,wsCap,wsCount,wsCost,buyWarship,orderShip,answer,truceLeft,hostile,along,PRICE,isPartner,proposeDeal,endDeal,market,B,TYPES,cost,canBuild,build,coastal,propose,breakAlly,isAlly,allyCount,reachable,TREGUA,naval,makeMap,newGame,start,canSpawn,launch,tick,neighbors,save,load,maxT,rate,DIFF};
 })();
 if(typeof module!=='undefined')module.exports=Logic;
 
@@ -615,10 +718,12 @@ const DIF=[['facile','Facile'],['normale','Normale'],['difficile','Difficile']];
 const STA=[['punto','Da un punto'],['stato','Uno stato intero']];
 let set={region:'mondo',bots:20,diff:'normale',start:'punto'};
 try{Object.assign(set,JSON.parse(store.get('fm_set')||'{}'))}catch(e){}
-let sel=-1,selShip=0,actSig='';const esc=t=>String(t).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+let sel=-1,selShip=0,selTank=0,actSig='';const esc=t=>String(t).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 let g=null,M=null,off=null,octx=null,img=null,view={z:3,x:0,y:0},speed=1,paused=true,pick=-1,endShown=false;
 
-function show(id){for(const o of document.querySelectorAll('.ov'))o.classList.toggle('on',o.id===id);paused=!!id||!g||g.phase!=='play'}
+let ovOpen=false,userPaused=false;
+function show(id){for(const o of document.querySelectorAll('.ov'))o.classList.toggle('on',o.id===id);ovOpen=!!id;upPause()}
+function upPause(){paused=ovOpen||userPaused||!g||g.phase!=='play';$('bPa').textContent=userPaused?'▶':'II';$('bPa').setAttribute('aria-pressed',userPaused);$('pauseTag').hidden=!(userPaused&&!ovOpen&&g&&g.phase==='play')}
 let tT=0,tQ=[],tBusy=false;
 function toast(m){if(!m)return;if(tQ.length>=4)tQ.shift();tQ.push(m);if(!tBusy)nextToast()}
 function nextToast(){const t=$('toast');if(!tQ.length){tBusy=false;t.classList.remove('on');return}tBusy=true;t.textContent=tQ.shift();t.classList.add('on');clearTimeout(tT);tT=setTimeout(nextToast,tQ.length?1500:2200)}
@@ -668,7 +773,11 @@ function draw(){const d=devicePixelRatio||1,z=view.z;ctx.setTransform(d,0,0,d,0,
   for(const s of g.ships)drawShip(s,z);
   for(const c of g.carts)drawCart(c,z);
   for(const w of g.navy)drawWar(w,z);
+  for(const k of g.tanks)drawTank(k,z);
+  if(g.fortFire)for(const f in g.fortFire){const e=g.fortFire[f];if(g.t-e.t>.35)continue;const a=+f,x=view.x+(a%M.W+.5)*z,y=view.y+(((a/M.W)|0)+.5)*z,tx=view.x+(e.c%M.W+.5)*z,ty=view.y+(((e.c/M.W)|0)+.5)*z;
+    ctx.strokeStyle='#ffb347';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(tx,ty);ctx.stroke();ctx.fillStyle='rgba(255,140,40,.85)';ctx.beginPath();ctx.arc(tx,ty,4+Math.random()*4,0,7);ctx.fill()}
   for(const b of g.boats)drawBoat(b,z);
+  if(sel>=0&&Logic.COVER[g.bld.get(sel)]){const R=Logic.COVER[g.bld.get(sel)][0];ctx.setLineDash([6,6]);ctx.strokeStyle='rgba(255,255,255,.75)';ctx.lineWidth=2;ctx.beginPath();ctx.arc(view.x+(sel%M.W+.5)*z,view.y+(((sel/M.W)|0)+.5)*z,R*z,0,7);ctx.stroke();ctx.setLineDash([])}
   if(sel>=0){ctx.strokeStyle='#fff';ctx.lineWidth=2.5;ctx.beginPath();ctx.arc(view.x+(sel%M.W+.5)*z,view.y+(((sel/M.W)|0)+.5)*z,Math.max(9,z*2.5),0,7);ctx.stroke()}
   for(const p of g.players){if(!p.alive||p.cells<8)continue;const fs=Math.min(30,Math.sqrt(p.cells)*z*.15);if(fs<10)continue;
     const x=view.x+(p.cx+.5)*z,y=view.y+(p.cy+.5)*z;if(x<-200||x>innerWidth+200||y<-50||y>innerHeight+50)continue;
@@ -677,7 +786,7 @@ function draw(){const d=devicePixelRatio||1,z=view.z;ctx.setTransform(d,0,0,d,0,
     const al=!p.human&&Logic.isAlly(g,0,p.id),dl=!p.human&&!al&&Logic.isPartner(g,0,p.id);ctx.font=`600 ${fs*.75}px Saira,sans-serif`;const t=(al?'alleato · ':dl?'accordo · ':'')+fmt(p.troops);
     if(al)ctx.fillStyle='#a6efa0';if(dl)ctx.fillStyle='#9fd8ff';ctx.strokeText(t,x,y+fs*.45);ctx.fillText(t,x,y+fs*.45)}
   if(z>=1.6)for(const[c,t]of g.bld){const o=g.owner[c];const x=view.x+(c%M.W+.5)*z,y=view.y+(((c/M.W)|0)+.5)*z;
-    if(x<-30||x>innerWidth+30||y<-30||y>innerHeight+30)continue;drawIcon(t,x,y,Math.max(13,Math.min(30,z*3)),o>=0?g.players[o].col:[150,150,150])}
+    if(x<-30||x>innerWidth+30||y<-30||y>innerHeight+30)continue;drawIcon(t,x,y,Math.max(13,Math.min(30,z*3))*(t==='capitale'?1.3:1),o>=0?g.players[o].col:[150,150,150])}
   ctx.font="700 15px 'Saira Condensed',sans-serif";ctx.lineWidth=3;
   for(const f of g.floats){const a=(g.t-f.t)/2.5,x=view.x+(f.c%M.W+.5)*z,y=view.y+(((f.c/M.W)|0)+.5)*z-20-a*30;
     ctx.globalAlpha=1-a;ctx.strokeStyle='rgba(0,0,0,.6)';ctx.fillStyle='#ffd45c';ctx.strokeText(f.txt,x,y);ctx.fillText(f.txt,x,y)}ctx.globalAlpha=1}
@@ -685,7 +794,9 @@ function draw(){const d=devicePixelRatio||1,z=view.z;ctx.setTransform(d,0,0,d,0,
 function drawIcon(t,x,y,s,col){const h=s/2;ctx.save();ctx.translate(x,y);
   ctx.fillStyle='rgba(18,22,30,.88)';ctx.strokeStyle=`rgb(${col})`;ctx.lineWidth=2;ctx.beginPath();ctx.roundRect(-h,-h,s,s,s*.22);ctx.fill();ctx.stroke();
   ctx.fillStyle='#f3eee0';ctx.strokeStyle='#f3eee0';ctx.lineWidth=Math.max(1.2,s*.08);const u=s/10;
-  if(t==='citta'){ctx.fillRect(-3.5*u,-.5*u,2.2*u,3.5*u);ctx.fillRect(-1*u,-3.2*u,2.2*u,6.2*u);ctx.fillRect(1.6*u,-1.8*u,2*u,4.8*u)}
+  if(t==='capitale'){ctx.fillStyle='#f0c43c';ctx.beginPath();for(let i=0;i<10;i++){const r=i%2?1.6*u:3.8*u,a=-Math.PI/2+i*Math.PI/5;ctx.lineTo(Math.cos(a)*r,Math.sin(a)*r)}ctx.closePath();ctx.fill()}
+  else if(t==='forte'){ctx.fillRect(-3.4*u,-1*u,6.8*u,4.4*u);for(const x of[-3.4,-1.1,1.2])ctx.fillRect(x*u,-3*u,2.2*u,2.2*u);ctx.fillStyle='rgba(18,22,30,.9)';ctx.fillRect(-.8*u,1.2*u,1.6*u,2.2*u)}
+  else if(t==='citta'){ctx.fillRect(-3.5*u,-.5*u,2.2*u,3.5*u);ctx.fillRect(-1*u,-3.2*u,2.2*u,6.2*u);ctx.fillRect(1.6*u,-1.8*u,2*u,4.8*u)}
   else if(t==='fattoria'){ctx.beginPath();ctx.moveTo(0,3.4*u);ctx.lineTo(0,-3.4*u);ctx.stroke();
     for(const k of[-2.4,-.6,1.2]){ctx.beginPath();ctx.ellipse(-1.1*u,k*u,1.2*u,.6*u,-.6,0,7);ctx.fill();ctx.beginPath();ctx.ellipse(1.1*u,k*u,1.2*u,.6*u,.6,0,7);ctx.fill()}}
   else if(t==='fabbrica'){ctx.beginPath();ctx.moveTo(-3.6*u,3.2*u);ctx.lineTo(-3.6*u,-.4*u);ctx.lineTo(-1.6*u,-1.8*u);ctx.lineTo(-1.6*u,-.4*u);ctx.lineTo(.4*u,-1.8*u);ctx.lineTo(.4*u,-.4*u);
@@ -693,7 +804,7 @@ function drawIcon(t,x,y,s,col){const h=s/2;ctx.save();ctx.translate(x,y);
   else{ctx.beginPath();ctx.arc(0,-2.4*u,1*u,0,7);ctx.stroke();ctx.beginPath();ctx.moveTo(0,-1.4*u);ctx.lineTo(0,3.2*u);ctx.moveTo(-1.8*u,-.6*u);ctx.lineTo(1.8*u,-.6*u);ctx.stroke();
     ctx.beginPath();ctx.arc(0,.6*u,2.8*u,.35,Math.PI-.35);ctx.stroke()}
   ctx.restore()}
-function wPos(w,z){let a=w.cell,b=w.cell,u=0;if(w.path){const i=Math.min(w.path.length-1,Math.floor(w.prog));a=w.path[i];b=w.path[Math.min(w.path.length-1,i+1)];u=w.prog-i}
+function wPos(w,z,spd){let a=w.cell,b=w.cell,u=0;if(w.path){const i=Math.min(w.path.length-1,Math.floor(w.prog));a=w.path[i];b=w.path[Math.min(w.path.length-1,i+1)];u=w.prog-i}
   const x0=view.x+(a%M.W+.5)*z,y0=view.y+(((a/M.W)|0)+.5)*z,x1=view.x+(b%M.W+.5)*z,y1=view.y+(((b/M.W)|0)+.5)*z;return[x0+(x1-x0)*u,y0+(y1-y0)*u,x1<x0]}
 function drawWar(w,z){const[x,y,left]=wPos(w,z);if(x<-60||x>innerWidth+60||y<-60||y>innerHeight+60)return;const P=g.players[w.o],s=Math.max(16,Math.min(30,z*3.4)),me=w.id===selShip;
   if(me){ctx.setLineDash([5,6]);ctx.strokeStyle='rgba(255,255,255,.6)';ctx.lineWidth=1.5;ctx.beginPath();ctx.arc(x,y,Logic.WS.range*z,0,7);ctx.stroke();ctx.setLineDash([]);
@@ -710,6 +821,22 @@ function drawWar(w,z){const[x,y,left]=wPos(w,z);if(x<-60||x>innerWidth+60||y<-60
   ctx.fillStyle=`rgb(${P.col})`;ctx.fillRect(-s*.5,-s*.6,s*.32,s*.2);ctx.strokeRect(-s*.5,-s*.6,s*.32,s*.2);
   ctx.restore();
   if(w.hp<Logic.WS.hp){const bw=s*1.2;ctx.fillStyle='rgba(0,0,0,.6)';ctx.fillRect(x-bw/2,y+s*.45,bw,4);ctx.fillStyle=w.hp>50?'#7cc35a':w.hp>25?'#f0c43c':'#e0533c';ctx.fillRect(x-bw/2,y+s*.45,bw*w.hp/Logic.WS.hp,4)}}
+function drawTank(k,z){const[x,y,left]=wPos(k,z);if(x<-60||x>innerWidth+60||y<-60||y>innerHeight+60)return;const P=g.players[k.o],s=Math.max(15,Math.min(28,z*3)),me=k.id===selTank;
+  if(me){ctx.setLineDash([5,6]);ctx.strokeStyle='rgba(255,255,255,.6)';ctx.lineWidth=1.5;ctx.beginPath();ctx.arc(x,y,Logic.TK.range*z,0,7);ctx.stroke();
+    if(k.path){ctx.beginPath();const i0=Math.floor(k.prog);for(let i=i0;i<k.path.length;i+=2){const c=k.path[i],px=view.x+(c%M.W+.5)*z,py=view.y+(((c/M.W)|0)+.5)*z;i===i0?ctx.moveTo(px,py):ctx.lineTo(px,py)}ctx.stroke();
+      const e=k.path[k.path.length-1];ctx.setLineDash([]);ctx.strokeStyle='#fff';ctx.lineWidth=2;ctx.beginPath();ctx.arc(view.x+(e%M.W+.5)*z,view.y+(((e/M.W)|0)+.5)*z,6,0,7);ctx.stroke()}ctx.setLineDash([])}
+  if(g.t-k.fire<.35&&k.tgt>=0){const tx=view.x+(k.tgt%M.W+.5)*z,ty=view.y+(((k.tgt/M.W)|0)+.5)*z;ctx.strokeStyle='#ffd45c';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(tx,ty);ctx.stroke();
+    ctx.fillStyle='rgba(255,140,40,.8)';ctx.beginPath();ctx.arc(tx,ty,3+Math.random()*4,0,7);ctx.fill()}
+  ctx.save();ctx.translate(x,y);if(left)ctx.scale(-1,1);
+  if(me){ctx.strokeStyle='#fff';ctx.lineWidth=2.5;ctx.beginPath();ctx.ellipse(0,0,s*.85,s*.6,0,0,7);ctx.stroke()}
+  ctx.strokeStyle='rgba(0,0,0,.85)';ctx.lineWidth=1.3;
+  ctx.fillStyle='#2b2f33';ctx.beginPath();ctx.roundRect(-s*.6,s*.05,s*1.2,s*.3,s*.15);ctx.fill();ctx.stroke();// cingoli
+  ctx.fillStyle='#9a9a7a';for(const wx of[-.4,-.13,.13,.4]){ctx.beginPath();ctx.arc(wx*s,s*.2,s*.08,0,7);ctx.fill()}
+  ctx.fillStyle=`rgb(${P.col})`;ctx.beginPath();ctx.roundRect(-s*.5,-s*.2,s*1,s*.28,s*.06);ctx.fill();ctx.stroke();// scafo
+  ctx.beginPath();ctx.roundRect(-s*.25,-s*.42,s*.45,s*.24,s*.08);ctx.fill();ctx.stroke();// torretta
+  ctx.strokeStyle='#2b2f33';ctx.lineWidth=Math.max(2,s*.09);ctx.beginPath();ctx.moveTo(s*.18,-s*.31);ctx.lineTo(s*.72,-s*.36);ctx.stroke();// cannone
+  ctx.restore();
+  if(k.hp<Logic.TK.hp){const bw=s*1.2;ctx.fillStyle='rgba(0,0,0,.6)';ctx.fillRect(x-bw/2,y+s*.48,bw,4);ctx.fillStyle=k.hp>50?'#7cc35a':k.hp>25?'#f0c43c':'#e0533c';ctx.fillRect(x-bw/2,y+s*.48,bw*k.hp/Logic.TK.hp,4)}}
 function drawCart(cr,z){const n=cr.path.length,f=Math.min(1,Math.max(0,(g.t-cr.start)/(cr.eta-cr.start)))*(n-1),i=Math.min(n-2,Math.floor(f)),u=f-i;
   const a=cr.path[i],b=cr.path[i+1],x0=view.x+(a%M.W+.5)*z,y0=view.y+(((a/M.W)|0)+.5)*z,x1=view.x+(b%M.W+.5)*z,y1=view.y+(((b/M.W)|0)+.5)*z;
   const x=x0+(x1-x0)*u,y=y0+(y1-y0)*u;if(x<-20||x>innerWidth+20||y<-20||y>innerHeight+20)return;
@@ -773,11 +900,14 @@ function tap(x,y){if(!g)return;const mx=Math.floor((x-view.x)/view.z),my=Math.fl
   if(mx<0||my<0||mx>=M.W||my>=M.H)return;const c=my*M.W+mx;
   if(g.phase==='spawn'){if(!Logic.canSpawn(g,c)){toast(M.country[c]?'Zona già occupata':'Scegli un punto sulla terraferma');return}
     pick=c;$('pickTxt').textContent='Partenza: '+M.names[M.country[c]-1];$('go').disabled=false;return}
-  if(paused||g.over)return;
-  // una tua nave da guerra vicino al dito?
-  let hit=null,hd=26*26;for(const w of g.navy){if(w.o!==0)continue;const[wx,wy]=wPos(w,view.z),d=(wx-x)**2+(wy-y)**2;if(d<hd){hd=d;hit=w}}
-  if(hit){selShip=hit.id;sel=-1;actSig='';sheet();return}
+  if(ovOpen||g.over)return;
+  // una tua unità (nave o carro) vicino al dito?
+  let hit=null,hk='',hd=26*26;
+  for(const w of g.navy){if(w.o!==0)continue;const[wx,wy]=wPos(w,view.z),d=(wx-x)**2+(wy-y)**2;if(d<hd){hd=d;hit=w;hk='ship'}}
+  for(const k of g.tanks){if(k.o!==0)continue;const[wx,wy]=wPos(k,view.z,Logic.TK.speed),d=(wx-x)**2+(wy-y)**2;if(d<hd){hd=d;hit=k;hk='tank'}}
+  if(hit){selShip=hk==='ship'?hit.id:0;selTank=hk==='tank'?hit.id:0;sel=-1;actSig='';sheet();return}
   if(selShip&&!M.country[c]){const r=Logic.orderShip(g,selShip,c);toast(r.msg);actSig='';sheet();return}
+  if(selTank){if(!M.country[c]){toast('I carri vanno sulla terraferma');return}const r=Logic.orderTank(g,selTank,c);toast(r.msg);actSig='';sheet();return}
   selShip=0;
   if(!M.country[c]){sel=-1;sheet();toast('Quello è mare: tocca una terra');return}
   sel=c;actSig='';sheet()}
@@ -787,14 +917,20 @@ function attack(c){const t=g.owner[c],f=+$('pct').value/100;
 // pannello azioni in basso: cambia in base a cosa hai toccato
 function sheet(){const A=$('act');let h;
   const ship=selShip&&g?g.navy.find(w=>w.id===selShip):null;if(selShip&&!ship)selShip=0;
-  if(ship){h=`<div class="sh-h"><b>Nave da guerra</b><button data-a="close">Chiudi</button></div><p class="hint">Scafo ${Math.round(ship.hp)}% · ${ship.path?'in navigazione':'ferma'} · tocca il mare per spostarla. Spara da sola a navi e barche di chi non è tuo alleato o partner.</p>`+
+  const tank=selTank&&g?g.tanks.find(k=>k.id===selTank):null;if(selTank&&!tank)selTank=0;
+  if(tank){h=`<div class="sh-h"><b>Carro armato</b><button data-a="close">Chiudi</button></div><p class="hint">Corazza ${Math.round(tank.hp)}% · ${tank.path?'in marcia':'fermo'} · tocca una terra per mandarlo lì. Se attraversa terre libere o nemiche le conquista con le tue truppe (${fmt(g.players[0].troops)}). Combatte i carri nemici vicini.</p>`+
+    `<div class="acts"><button data-a="stop">Ferma<small>resta dove si trova</small></button><button data-a="close">Deseleziona<small>torna ai comandi normali</small></button></div>`}
+  else if(ship){h=`<div class="sh-h"><b>Nave da guerra</b><button data-a="close">Chiudi</button></div><p class="hint">Scafo ${Math.round(ship.hp)}% · ${ship.path?'in navigazione':'ferma'} · tocca il mare per spostarla. Spara da sola a navi e barche di chi non è tuo alleato o partner.</p>`+
     `<div class="acts"><button data-a="home">Torna al porto<small>si ripara lontano dagli scontri</small></button><button data-a="close">Deseleziona<small>torna ai comandi normali</small></button></div>`}
   else if(!g||sel<0||g.phase!=='play'){h='<div class="sh-h"><p class="hint" style="flex:1">Tocca la mappa per attaccare, allearti o costruire.</p><button data-a="mkt">Mercato</button></div>'}
   else{const c=sel,o=g.owner[c],cn=M.names[M.country[c]-1],H=g.players[0];
-    const head=(t,i)=>`<div class="sh-h"><b>${esc(t)}</b><button data-a="close">Chiudi</button></div>`+(i?`<p class="hint">${esc(i)}</p>`:'');
+    const head=(t,i)=>`<div class="sh-h"><b>${esc(t)}</b><button data-a="close">Chiudi</button></div>`+(i?`<p class="hint">${esc(i[0].toUpperCase()+i.slice(1))}</p>`:'');
     if(o===0){const b=g.bld.get(c);
       if(b==='porto'){const n=Logic.wsCount(g,0),cap=Logic.wsCap(H),wc=Logic.wsCost(g,H),e=n>=cap?'Limite di '+cap+' navi: costruisci altri porti':H.gold<wc?'Oro insufficiente ('+wc+')':'';
         h=head('Porto · '+cn,'Navi da guerra: '+n+' di '+cap+' · mantenimento '+Logic.WS.upkeep+' oro/s ciascuna')+`<div class="acts"><button class="pri wide" data-a="ws" ${e?'disabled':''}>Vara nave da guerra · ${fmt(wc)}<small>${esc(e||'difende le coste, affonda navi e sbarchi nemici')}</small></button></div>`}
+      else if(b==='citta'||b==='capitale'){const n=Logic.tkCount(g,0),cap=Logic.tkCap(H),tc=Logic.tkCost(g,H),e=n>=cap?'Limite di '+cap+' carri: costruisci altre città':H.gold<tc?'Oro insufficiente ('+tc+')':H.troops<Logic.TK.troops*1.2?'Servono più truppe':'';
+        h=head(Logic.B[b].n+' · '+cn,Logic.B[b].d+' · carri: '+n+' di '+cap)+`<div class="acts"><button class="pri wide" data-a="tk" ${e?'disabled':''}>Arruola carro armato · ${fmt(tc)} oro<small>${esc(e||'usa '+fmt(Logic.TK.troops)+' truppe · mantenimento '+Logic.TK.upkeep+' oro/s')}</small></button></div>`}
+      else if(b==='forte')h=head('Forte · '+cn,Logic.B.forte.d+'. Il cerchio mostra l\'area protetta.');
       else if(b)h=head(Logic.B[b].n+' · '+cn,Logic.B[b].d);
       else h=head('Costruisci qui · '+cn,'Oro: '+fmt(H.gold))+'<div class="acts">'+Logic.TYPES.map(t=>{const e=Logic.canBuild(g,0,c,t);
         return`<button data-a="b:${t}" ${e?'disabled':''}>${Logic.B[t].n} · ${fmt(Logic.cost(H,t))}<small>${esc(e||Logic.B[t].d)}</small></button>`}).join('')+'</div>'}
@@ -812,7 +948,9 @@ function sheet(){const A=$('act');let h;
       actSig=h;return}}
   actSig=h;A.innerHTML=h}
 $('act').addEventListener('click',e=>{const b=e.target.closest('button');if(!b||!g)return;const a=b.dataset.a,c=sel;
-  if(a==='close'){sel=-1;selShip=0;sheet();return}
+  if(a==='close'){sel=-1;selShip=0;selTank=0;sheet();return}
+  if(a==='tk'){const r=Logic.buyTank(g,0,c);toast(r.ok?r.msg+': toccalo e poi tocca dove mandarlo':r.msg);if(r.ok){selTank=r.tank.id;sel=-1}}
+  if(a==='stop'){const k=g.tanks.find(x=>x.id===selTank);if(k){k.path=null;toast('Carro fermo')}}
   if(a==='ws'){const r=Logic.buyWarship(g,0,c);toast(r.msg);if(r.ok){selShip=r.ship.id;sel=-1}}
   if(a==='home'){const w=g.navy.find(x=>x.id===selShip);if(w){let best=-1,bd=1e18;for(const[pc,t]of g.bld){if(t!=='porto'||g.owner[pc]!==0)continue;const d=(pc%M.W-w.cell%M.W)**2+(((pc/M.W)|0)-((w.cell/M.W)|0))**2;if(d<bd){bd=d;best=pc}}
     if(best<0)toast('Non hai porti');else{let wc=-1;for(let k=0;k<4;k++){const n=M.nb[best*4+k];if(n>=0&&!M.country[n]){wc=n;break}}toast(Logic.orderShip(g,selShip,wc).msg)}}}
@@ -825,13 +963,13 @@ $('act').addEventListener('click',e=>{const b=e.target.closest('button');if(!b||
   else if(a.startsWith('b:')){const r=Logic.build(g,0,c,a.slice(2));toast(r.msg);if(r.ok)sel=-1}
   actSig='';sheet()});
 function bars(){const pl=g&&g.phase==='play';$('barPlay').classList.toggle('on',!!pl);$('barSpawn').classList.toggle('on',!!g&&g.phase==='spawn');$('hud').hidden=!pl;if(!pl)$('lb').classList.remove('on')}
-function newGame(){selShip=0;sel=-1;lag=0;pickCv=null;curOffer=null;$('offer').innerHTML='';$('notes').innerHTML='';store.set('fm_set',JSON.stringify(set));M=Logic.makeMap(MAP,set.region);g=Logic.newGame(M,{...set});
+function newGame(){selShip=0;selTank=0;userPaused=false;sel=-1;lag=0;pickCv=null;curOffer=null;$('offer').innerHTML='';$('notes').innerHTML='';store.set('fm_set',JSON.stringify(set));M=Logic.makeMap(MAP,set.region);g=Logic.newGame(M,{...set});
   initCanvas();fitView();pick=-1;endShown=false;speed=1;$('bSp').textContent='1×';$('go').disabled=true;
   $('pickTxt').textContent=set.start==='stato'?'Tocca lo stato da cui vuoi partire':'Tocca la mappa per scegliere dove iniziare';show(null);bars()}
 $('go').onclick=()=>{if(pick<0)return;Logic.start(g,pick);const h=g.players[0];centerOn(h.cx,h.cy,Math.max(view.z,7));show(null);bars();save('fm_auto');
   sel=-1;sheet();toast('Espanditi nelle terre libere e costruisci sul tuo territorio')};
 function save(k){if(!g||g.phase!=='play')return false;return store.set(k,Logic.save(g))}
-function loadKey(k){const s=store.get(k);if(!s)return;selShip=0;lag=0;curOffer=null;$('offer').innerHTML='';$('notes').innerHTML='';try{g=Logic.load(MAP,s);M=g.M;set={...set,...g.set}}catch(e){toast(e.message==='vecchio'?'Salvataggio di una versione precedente: non compatibile':'Salvataggio non leggibile');return}
+function loadKey(k){const s=store.get(k);if(!s)return;selShip=0;selTank=0;userPaused=false;lag=0;curOffer=null;$('offer').innerHTML='';$('notes').innerHTML='';try{g=Logic.load(MAP,s);M=g.M;set={...set,...g.set}}catch(e){toast(e.message==='vecchio'?'Salvataggio di una versione precedente: non compatibile':'Salvataggio non leggibile');return}
   initCanvas();const h=g.players[0];view.z=Math.max(innerWidth/bw(),innerHeight/bh(),6);centerOn(h.cx,h.cy);endShown=!!g.over;speed=1;$('bSp').textContent='1×';sel=-1;sheet();show(null);bars();toast('Partita caricata')}
 function meta(k){const s=store.get(k);if(!s)return null;try{const d=JSON.parse(s),h=d.players[0];
   return h.name.replace(/^Tu \(|\)$/g,'')+' · '+clock(d.t)+' · '+new Date(d.date).toLocaleString('it-IT',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})+(d.over?' · finita':'')}catch(e){return null}}
@@ -840,7 +978,7 @@ function slotBtn(label,info,fn){const b=document.createElement('button');b.class
 function fillLoad(){const L=$('loadList');L.innerHTML='';for(const[k,l]of KEYS){const m=meta(k),b=slotBtn(l,m||'Vuoto',()=>loadKey(k));b.disabled=!m;L.appendChild(b)}}
 function fillSave(){const L=$('saveList');L.innerHTML='';for(const[k,l]of KEYS.slice(1)){const m=meta(k);
   L.appendChild(slotBtn('Salva in '+l.toLowerCase(),m?'Sovrascrive: '+m:'Vuoto',()=>{toast(save(k)?'Salvato in '+l.toLowerCase():'Salvataggio non riuscito');fillSave()}))}}
-function menu(){curOffer=null;$('offer').innerHTML='';$('notes').innerHTML='';g&&g.phase==='play'&&save('fm_auto');g=null;M=null;bars();const m=meta('fm_auto');$('mCont').hidden=!m||/finita$/.test(m);
+function menu(){userPaused=false;curOffer=null;$('offer').innerHTML='';$('notes').innerHTML='';g&&g.phase==='play'&&save('fm_auto');g=null;M=null;bars();const m=meta('fm_auto');$('mCont').hidden=!m||/finita$/.test(m);
   if(m)$('mCont').textContent='Continua · '+m.split(' · ').slice(0,2).join(' · ');
   if(!store.set('fm_test','1'))$('mWarn').hidden=false;show('ovMenu')}
 function setup(){seg($('segRegion'),REG,'region');seg($('segDiff'),DIF,'diff');seg($('segStart'),STA,'start');$('bots').value=set.bots;$('botsV').textContent=set.bots;show('ovSetup')}
@@ -850,6 +988,7 @@ $('mNew').onclick=setup;$('mCont').onclick=()=>loadKey('fm_auto');$('mLoad').onc
 $('sBack').onclick=()=>g&&g.phase==='play'?show('ovPause'):menu();$('sGo').onclick=newGame;
 $('bMe').onclick=()=>{fillSave();save('fm_auto');show('ovPause')};$('pRes').onclick=()=>show(null);
 $('pNew').onclick=setup;$('pLoad').onclick=()=>{fillLoad();$('lBack').onclick=()=>show('ovPause');show('ovLoad')};$('pMenu').onclick=menu;
+$('bPa').onclick=()=>{userPaused=!userPaused;upPause()};
 $('bSp').onclick=()=>{speed=speed===1?2:speed===2?3:1;$('bSp').textContent=speed+'×'};
 $('bLb').onclick=()=>{$('lb').classList.toggle('on');hud()};
 $('eMenu').onclick=menu;$('eNew').onclick=setup;
@@ -883,7 +1022,7 @@ function hud(){if(!g||g.phase!=='play')return;const h=g.players[0];
   $('sTi').lastChild.textContent=g.players.filter(p=>p.alive).length+' imperi';
   const sg=v=>Math.abs(v)<.5?'±0':(v<0?'−':'+')+fmt(Math.abs(v)),cl=v=>v<=-.5?' class="neg"':'';
   $('res').innerHTML=`<span>Oro <b>${fmt(h.gold)}</b> <i>${sg(h.inc.g)}</i></span><span>Cibo <b>${fmt(h.food)}</b> <i${cl(h.inc.f)}>${sg(h.inc.f)}</i></span><span>Beni <b>${fmt(h.goods)}</b> <i${cl(h.inc.b)}>${sg(h.inc.b)}</i></span>`;
-  if(sel>=0||selShip)sheet();renderOffer();
+  if(sel>=0||selShip||selTank)sheet();renderOffer();
   if($('lb').classList.contains('on')){const al=g.players.filter(p=>p.alive).sort((a,b)=>b.cells-a.cells),top=al.slice(0,6);if(!top.includes(h)&&h.alive)top.push(h);
     $('lb').innerHTML='';for(const p of top){const r=document.createElement('div'),n=document.createElement('b'),d=document.createElement('span'),v=document.createElement('span');
       d.className='dot';d.style.background=`rgb(${p.col})`;n.textContent=(al.indexOf(p)+1)+'. '+p.name+(p.human?'':Logic.isAlly(g,0,p.id)?' · alleato':Logic.isPartner(g,0,p.id)?' · accordo':'');n.prepend(d);v.textContent=(p.cells/M.land*100).toFixed(1)+'%';r.append(n,v);$('lb').appendChild(r)}}}

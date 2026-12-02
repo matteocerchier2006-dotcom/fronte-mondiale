@@ -13,7 +13,11 @@ Si può installare come app: su Android, dal menu del gioco, con "Installa come 
 - **Economia**: città, fattorie, fabbriche e porti producono oro, cibo e beni. Senza cibo o beni l'esercito cresce piano e scoppiano ribellioni.
 - **Commercio**: navi mercantili e carri visibili tra i tuoi edifici e quelli dei partner. C'è anche un mercato per comprare e vendere.
 - **Diplomazia**: alleanze, accordi commerciali e cessate il fuoco. Gli altri imperi ti fanno proposte (pace, alleanze, scambi, tributi) e tu hai 30 secondi per rispondere.
-- **Flotta**: navi da guerra varate dai porti. Le comandi toccandole; affondano navi e sbarchi nemici.
+- **Capitale**: ogni impero ha una capitale che dà oro, truppe e difesa. Se cade, il proprietario perde truppe e oro e la capitale si sposta; chi la conquista fa bottino.
+- **Forti**: raddoppiano la difesa in un raggio di 8 celle e sparano a carri e navi nemiche.
+- **Carri armati**: si arruolano nelle città. Li mandi dove vuoi e conquistano le terre lungo la strada, pagando con le tue truppe. Combattono i carri nemici.
+- **Flotta**: navi da guerra varate dai porti. Le comandi toccandole; affondano navi, sbarchi e carri sulla costa.
+- **Pausa**: ferma il tempo, ma puoi continuare a guardare, costruire e dare ordini.
 - **Eventi casuali**: raccolti, carestie, giacimenti d'oro, epidemie, tempeste, ribellioni.
 - **Partite su misura**: mappe Mondo, Europa, Africa, Americhe e Asia; da 2 a 60 avversari; 3 difficoltà; partenza da un punto o da uno stato intero.
 - **Salvataggi**: uno automatico ogni 30 secondi e quando chiudi l'app, più 3 slot manuali. Restano nel browser del dispositivo.

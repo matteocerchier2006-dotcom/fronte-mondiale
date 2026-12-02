@@ -8,5 +8,5 @@ for(const region of ['mondo','europa','africa','americhe','asia'])for(const star
   try{for(let s=0;s<3000&&!g.over;s++){L.tick(g,.1);if(g.offer){off++;L.answer(g,Math.random()<.5)}ev+=g.notices.length;g.notices.length=0;
       const h=g.players[0];if(s%25===0&&h.alive&&h.troops>L.maxT(h)*.3){const n=L.neighbors(g,0);const t=n.has(-1)?-1:[...n.keys()].find(o=>L.hostile(g,0,o));if(t!==undefined)L.launch(g,0,t,.3);else L.naval(g,0,-1,.3)}}
     const sv=L.save(g),g2=L.load(m,sv);
-    console.log(region.padEnd(8),start.padEnd(5),diff.padEnd(9),'esito',String(g.over).padEnd(9),'tu',g.players[0].cells,'vivi',g.players.filter(p=>p.alive).length,'navi',g.navy.length,'proposte',off,'eventi',ev,'ms/tick',((Date.now()-t0)/3000).toFixed(2),'reload',g2.players.length===g.players.length)}
+    console.log(region.padEnd(8),start.padEnd(5),diff.padEnd(9),'esito',String(g.over).padEnd(9),'tu',g.players[0].cells,'vivi',g.players.filter(p=>p.alive).length,'navi',g.navy.length,'carri',g.tanks.length,'forti',[...g.bld.values()].filter(t=>t==='forte').length,'proposte',off,'eventi',ev,'ms/tick',((Date.now()-t0)/3000).toFixed(2),'reload',g2.players.length===g.players.length)}
   catch(e){console.log('ERRORE',region,start,diff,e.stack.split('\n').slice(0,3).join(' | '))}}
