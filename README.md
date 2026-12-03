@@ -9,15 +9,19 @@ Si può installare come app: su Android, dal menu del gioco, con "Installa come 
 ## Cosa c'è
 
 - **Mappa reale**: stati, fiumi, laghi e deserti da Natural Earth; altitudini reali da ETOPO1. Pianure verdi, colline verde scuro, montagne grigie, vette e ghiacciai bianchi: più è alto, più l'attacco costa ed è lento.
-- **Ferrovie**: colleghi i tuoi edifici con i binari. I treni portano oro, cibo e beni, e i carri armati sui binari corrono 3 volte più veloci.
+- **Ferrovie**: colleghi i tuoi edifici con i binari e i treni portano oro, cibo e beni.
 - **Conquista**: ti espandi via terra, oppure via mare con barche che si vedono attraversare il mare.
-- **Economia**: città, fattorie, fabbriche e porti producono oro, cibo e beni. Senza cibo o beni l'esercito cresce piano e scoppiano ribellioni.
-- **Commercio**: navi mercantili e carri visibili tra i tuoi edifici e quelli dei partner. C'è anche un mercato per comprare e vendere.
+- **Economia**:
+  - città, fattorie, fabbriche, miniere e porti producono oro, cibo e beni, e ogni edificio si migliora fino al livello 3;
+  - le fattorie rendono di più in pianura e sui fiumi; le miniere vanno su colline e montagne;
+  - con "Arruola" l'oro e i beni diventano soldati;
+  - senza cibo o beni l'esercito cresce piano e scoppiano ribellioni.
+- **Vittoria economica**: oltre alla conquista, si vince tenendo le entrate sopra la soglia (1000 oro/s sul Mondo) per 60 secondi.
+- **Commercio**: navi mercantili, carri, camion e furgoni portavalori visibili tra i tuoi edifici. Con un accordo commerciale passano il confine e il commercio estero rende di più a tutti e due. C'è anche un mercato per comprare e vendere.
 - **Diplomazia**: alleanze, accordi commerciali e cessate il fuoco. Gli altri imperi ti fanno proposte (pace, alleanze, scambi, tributi) e tu hai 30 secondi per rispondere.
 - **Capitale**: ogni impero ha una capitale che dà oro, truppe e difesa. Se cade, il proprietario perde truppe e oro e la capitale si sposta; chi la conquista fa bottino.
-- **Forti**: raddoppiano la difesa in un raggio di 8 celle e sparano a carri e navi nemiche.
-- **Carri armati**: si arruolano nelle città. Li mandi dove vuoi e conquistano le terre lungo la strada, pagando con le tue truppe. Combattono i carri nemici.
-- **Flotta**: navi da guerra varate dai porti. Le comandi toccandole; affondano navi, sbarchi e carri sulla costa.
+- **Forti**: raddoppiano la difesa in un raggio di 8 celle e sparano alle navi nemiche.
+- **Flotta**: navi da guerra varate dai porti. Le comandi toccandole; affondano navi e sbarchi.
 - **Pausa**: ferma il tempo, ma puoi continuare a guardare, costruire e dare ordini.
 - **Eventi casuali**: raccolti, carestie, giacimenti d'oro, epidemie, tempeste, ribellioni.
 - **Partite su misura**: mappe Mondo, Europa, Africa, Americhe e Asia; da 2 a 60 avversari; 3 difficoltà; partenza da un punto o da uno stato intero.
@@ -40,7 +44,8 @@ Si può installare come app: su Android, dal menu del gioco, con "Installa come 
 ```bash
 npm install          # solo la prima volta
 npm run build        # rigenera index.html, sw.js e manifest alla radice
-npm test             # simulazioni: navi, eventi, proposte, salvataggi, tutte le mappe
+npm test             # simulazioni: navi, eventi, proposte, economia, ferrovie, salvataggi, tutte le mappe
+node test/economia.js normale mondo   # partita di un giocatore che punta sull'economia
 ```
 
 Per rigenerare la mappa servono Python 3 con Pillow e numpy, più i dati Natural Earth in `ne/`:

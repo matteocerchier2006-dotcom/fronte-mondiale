@@ -10,13 +10,13 @@ const WS={cost:900,k:1.25,hp:100,range:10,speed:.12,upkeep:2};// navi da guerra
 const TER_COST=[1,2.5,1.8,1,1.4,3,1],TER_SLOW=[0,.6,.35,0,.25,.7,0];
 const TER_NAME=['pianura','montagna','fiume','lago','collina','vetta','deserto'];
 const PRICE={cibo:{buy:2,sell:1.1},beni:{buy:4,sell:2.2}};
-const B={citta:{n:'Città',cost:1500,k:1.4,d:'+15% truppe max, +10 oro/s'},fattoria:{n:'Fattoria',cost:600,k:1.3,d:'+25 cibo/s'},
-  fabbrica:{n:'Fabbrica',cost:1000,k:1.35,d:'+12 beni/s, +3 oro/s'},porto:{n:'Porto',cost:1200,k:1.4,d:'navi commerciali e da guerra, va sulla costa'},
-  forte:{n:'Forte',cost:1200,k:1.35,d:'difesa ×2 nel raggio di 8, spara a carri e navi'},
+const B={citta:{n:'Città',cost:1500,k:1.4,d:'+12 oro/s, +12% truppe max, più crescita'},fattoria:{n:'Fattoria',cost:600,k:1.3,d:'+25 cibo/s, di più in pianura e sui fiumi'},
+  fabbrica:{n:'Fabbrica',cost:1000,k:1.35,d:'+14 beni/s, +4 oro/s'},porto:{n:'Porto',cost:1200,k:1.4,d:'navi commerciali e da guerra, va sulla costa'},
+  forte:{n:'Forte',cost:1200,k:1.35,d:'difesa ×2 nel raggio di 8, spara alle navi nemiche'},
+  miniera:{n:'Miniera',cost:900,k:1.3,d:'+15 oro/s, di più in montagna; solo su colline e montagne'},
   capitale:{n:'Capitale',cost:0,k:1,d:'+15 oro/s, +20% truppe max, difesa ×1,5; se cade perdi truppe e oro'}};
-const TYPES=['citta','fattoria','fabbrica','porto','forte'];// costruibili (la capitale no)
+const TYPES=['citta','fattoria','fabbrica','miniera','porto','forte'];// costruibili (la capitale no)
 const COVER={forte:[8,2],capitale:[6,1.5]};// raggio e moltiplicatore di difesa
-const TK={cost:800,k:1.25,troops:1500,hp:100,range:6,speed:.35,upkeep:2};// carri armati
 const FORT_RANGE=8;
 const key=(a,b)=>a<b?a+'-'+b:b+'-'+a;
 
@@ -24,6 +24,7 @@ function makeMap(m,region){
   const W=m.W,H=m.H,N=W*H,b=atob(m.rle),country=new Uint8Array(N);let k=0;
   for(let i=0;i<b.length;i+=2){const v=b.charCodeAt(i),n=b.charCodeAt(i+1);country.fill(v,k,k+n);k+=n}
   const ter=new Uint8Array(N);if(m.ter){const t=atob(m.ter);let j=0;for(let i=0;i<t.length;i+=2){const n=t.charCodeAt(i+1);ter.fill(t.charCodeAt(i),j,j+n);j+=n}}
+  let landAll=0;for(let c=0;c<N;c++)if(country[c])landAll++;
   const bb=REGIONS[region];let box=[0,0,W-1,H-1];
   if(bb){const x0=Math.floor((bb[0]+180)/360*W),x1=Math.ceil((bb[2]+180)/360*W),y0=Math.floor((84-bb[1])/142*H),y1=Math.ceil((84-bb[3])/142*H);
     box=[Math.max(0,x0),Math.max(0,y0),Math.min(W-1,x1),Math.min(H-1,y1)];
@@ -38,24 +39,26 @@ function makeMap(m,region){
     let b=cs[0],bd=1e9;for(const c of cs){const d=(c%W-sx)**2+(((c/W)|0)-sy)**2;if(d<bd){bd=d;b=c}}return{c:b,n:cs.length}});
   const cosx=new Float64Array(W),sinx=new Float64Array(W);for(let x=0;x<W;x++){cosx[x]=Math.cos(x/W*2*Math.PI);sinx[x]=Math.sin(x/W*2*Math.PI)}
   const coast=new Uint8Array(N);for(let c=0;c<N;c++)if(country[c])for(let k=0;k<4;k++){const n=nb[c*4+k];if(n>=0&&!country[n]&&ter[n]!==3){coast[c]=1;break}}
-  return {cosx,sinx,coast,ter,stamp:new Int32Array(N),gen:0,label,W,H,N,country,nb,names:m.names,byCountry,land,box,region,dist:new Int16Array(N),gsc:new Int32Array(N),par:new Int32Array(N),seen:new Uint8Array(N)};
+  return {landAll,cosx,sinx,coast,ter,stamp:new Int32Array(N),gen:0,label,W,H,N,country,nb,names:m.names,byCountry,land,box,region,dist:new Int16Array(N),gsc:new Int32Array(N),par:new Int32Array(N),seen:new Uint8Array(N)};
 }
 // costa = confina con il mare (i laghi, ter=3, non contano)
 const coastal=(M,c)=>M.coast[c]===1;
 function hsl(h,s,l){const f=n=>{const k=(n+h*12)%12,a=s*Math.min(l,1-l);return Math.round(255*(l-a*Math.max(-1,Math.min(k-3,9-k,1))))};return[f(0),f(8),f(4)]}
-const maxT=p=>(2000+p.cells*60)*(1+(p.nb?.15*p.nb.citta+.2*(p.nb.capitale||0):0));
-const rate=(p,dm)=>Math.max(0,(30+p.cells*1.5)*(1-p.troops/maxT(p))*dm*(p.mult||1));
+// l'economia conta: le città (con il loro livello) danno truppe massime e crescita, il territorio da solo vale meno
+const eco=p=>p.eco||{city:p.nb?p.nb.citta:0,cap:p.nb?p.nb.capitale||0:0};
+const maxT=p=>{const e=eco(p);return(2000+p.cells*45)*(1+Math.min(2,.08*e.city+.2*e.cap))};
+const rate=(p,dm)=>{const e=eco(p);return Math.max(0,(25+p.cells*1+e.city*30+e.cap*40)*(1-p.troops/maxT(p))*dm*(p.mult||1))};
 const cost=(p,t)=>Math.round(B[t].cost*B[t].k**(p.nb[t]||0));
 
 // alleanze e accordi: la matrice delle relazioni si ricalcola solo se qualcosa cambia davvero
 function watchSet(g,S){const a=S.add.bind(S),d=S.delete.bind(S);S.add=k=>{if(!S.has(k))bump(g);return a(k)};S.delete=k=>{const r=d(k);if(r)bump(g);return r};return S}
 function newGame(M,set){
   const g={M,set,t:0,acc:0,sec:0,owner:new Int16Array(M.N).fill(-1),players:[],attacks:[],boats:[],ships:[],border:[],coast:[],dirty:[],events:[],floats:[],
-    navy:[],navyId:0,tanks:[],rail:new Uint8Array(M.N),rails:[],trains:[],railGen:0,capLost:[],forts:[],fortOf:new Int32Array(M.N).fill(-1),truce:{},notices:[],offer:null,nextOffer:70,tradeLog:[],bld:new Map(),near:new Uint8Array(M.N),allies:new Set(),deals:new Set(),carts:[],hits:{},asked:{},paths:new Map(),phase:'spawn',over:null,lastC:-1,lastD:0};
+    lvl:new Map(),navy:[],navyId:0,rail:new Uint8Array(M.N),rails:[],trains:[],railGen:0,capLost:[],forts:[],fortOf:new Int32Array(M.N).fill(-1),truce:{},notices:[],offer:null,nextOffer:70,tradeLog:[],bld:new Map(),near:new Uint8Array(M.N),allies:new Set(),deals:new Set(),carts:[],hits:{},asked:{},paths:new Map(),phase:'spawn',over:null,lastC:-1,lastD:0};
   g.allies=watchSet(g,g.allies);g.deals=watchSet(g,g.deals);return g}
 function addPlayer(g,name,human,diff){const id=g.players.length;
   g.players.push({id,name,human,diff,troops:0,cells:0,alive:true,next:Math.random()*2,nextBuild:5+Math.random()*10,cx:0,cy:0,sc:0,ss:0,sy:0,
-    col:human?[214,58,44]:hsl((id*0.618)%1,.42,.55),gold:1000,food:300,goods:150,mult:1,betray:0,mods:[],nextEv:60+Math.random()*60,inc:{g:0,f:0,b:0},nb:{citta:0,fattoria:0,fabbrica:0,porto:0,forte:0,capitale:0}});
+    col:human?[214,58,44]:hsl((id*0.618)%1,.42,.55),gold:1000,food:300,goods:150,mult:1,betray:0,mods:[],nextEv:60+Math.random()*60,inc:{g:0,f:0,b:0},nb:{citta:0,fattoria:0,fabbrica:0,porto:0,forte:0,capitale:0,miniera:0}});
   g.border.push(new Set());g.coast.push(new Set());return id}
 function upd(g,c){const o=g.owner[c];if(o<0)return;const{nb,country}=g.M;let b=false;
   for(let k=0;k<4;k++){const n=nb[c*4+k];if(n>=0&&country[n]&&g.owner[n]!==o){b=true;break}}
@@ -196,7 +199,7 @@ function stepAttacks(g){const{nb,country}=g.M;
     if(D&&D.cells===0)kill(g,D,A)}
   g.attacks=g.attacks.filter(a=>!a.done)}
 function kill(g,D,A){if(!D.alive)return;D.alive=false;A.gold+=D.gold*.5;D.gold=0;
-  g.navy=g.navy.filter(w=>w.o!==D.id);g.tanks=g.tanks.filter(k=>k.o!==D.id);for(const b of g.boats)if(b.a===D.id)b.sunk=true;for(const x of g.attacks)if(x.a===D.id)x.done=true;g.events.push(D.human?'Sei stato sconfitto da '+A.name:D.name+' conquistato da '+A.name)}
+  g.navy=g.navy.filter(w=>w.o!==D.id);for(const b of g.boats)if(b.a===D.id)b.sunk=true;for(const x of g.attacks)if(x.a===D.id)x.done=true;g.events.push(D.human?'Sei stato sconfitto da '+A.name:D.name+' conquistato da '+A.name)}
 function botThink(g,P){const d=DIFF[P.diff]||DIFF.normale;if(P.troops<maxT(P)*d.thr)return;
   const s=neighbors(g,P.id);for(const o of s.keys())if(isAlly(g,P.id,o)||truceLeft(g,P.id,o))s.delete(o);
   if(s.has(0)&&Math.random()>Math.min(1,g.t/d.aggrT))s.delete(0);// all'inizio ti lasciano crescere
@@ -252,6 +255,7 @@ function canBuild(g,p,c,t){const{M}=g,P=g.players[p];
   if(g.owner[c]!==p)return'Puoi costruire solo nel tuo territorio';
   if(g.bld.has(c))return'Qui c\'è già un edificio';
   if(t==='porto'&&!coastal(M,c))return'Il porto va su una cella di costa';
+  if(t==='miniera'&&!MINE_T[M.ter[c]])return'La miniera va su colline, montagne o vette';
   if(g.near[c])return'Troppo vicino a un altro edificio';
   if(P.gold<cost(P,t))return'Oro insufficiente ('+cost(P,t)+')';return null}
 function build(g,p,c,t){const e=canBuild(g,p,c,t);if(e)return{ok:false,msg:e};const P=g.players[p];
@@ -264,25 +268,51 @@ function place(g,c,t){const{M}=g,cx=c%M.W,cy=(c/M.W)|0;g.bld.set(c,t);
 // moltiplicatore di difesa della cella c per il suo proprietario
 function defMul(g,c){const f=g.fortOf[c];if(f<0)return 1;const o=g.owner[c];if(o<0||g.owner[f]!==o)return 1;const t=g.bld.get(f);return COVER[t]?COVER[t][1]:1}
 // cerca una cella adatta per un edificio di un bot
-function findSpot(g,P,t){const{M}=g,R=Math.sqrt(P.cells)*.7+4;
+function findSpot(g,P,t){const{M}=g,R=Math.sqrt(P.cells)*.7+(t==='miniera'?10:4);
   if(t==='forte'){let i=0;for(const c of g.border[P.id]){if(++i>600)break;if(Math.random()<.8)continue;for(let k=0;k<12;k++){const x=c%M.W+Math.round((Math.random()*2-1)*6),y=((c/M.W)|0)+Math.round((Math.random()*2-1)*6);if(y<0||y>=M.H)continue;const n=y*M.W+((x%M.W)+M.W)%M.W;if(g.owner[n]===P.id&&!canBuild(g,P.id,n,t))return n}}}
   for(let i=0;i<250;i++){const x=Math.round(P.cx+(Math.random()*2-1)*R),y=Math.round(P.cy+(Math.random()*2-1)*R);if(y<0||y>=M.H)continue;
     const c=y*M.W+((x%M.W)+M.W)%M.W;if(g.owner[c]===P.id&&!canBuild(g,P.id,c,t))return c}
   if(t==='porto'){let i=0;for(const c of g.coast[P.id]){if(++i>400)break;if(Math.random()<.7)continue;if(!canBuild(g,P.id,c,t))return c}}
   return-1}
-function econ(g){for(const P of g.players){if(!P.alive)continue;const n=P.nb;
+// ---- economia ----
+const ECO_WIN=1000;// entrate d'oro al secondo per la vittoria economica (mappa del mondo; scala con le mappe più piccole)
+const ecoWin=g=>Math.max(650,Math.round(ECO_WIN*Math.pow(g.M.land/g.M.landAll,.3)/50)*50);
+const FARM_T=[1.4,.5,1.6,1,.9,.2,.4];// resa delle fattorie per terreno: pianura, montagna, fiume, -, collina, vetta, deserto
+const MINE_T={4:1,1:1.4,5:1.6};// miniere: colline, montagne, vette
+const RECRUIT={gold:.3,goods:.04};// costo di un soldato
+const lvl=(g,c)=>g.lvl.get(c)||1;
+const upCost=(g,c)=>{const t=g.bld.get(c),L=lvl(g,c);if(!t||L>=3)return 0;return Math.round((t==='capitale'?2500:B[t].cost)*(L===1?1.5:3))};
+function upgrade(g,p,c){const t=g.bld.get(c),P=g.players[p];if(g.owner[c]!==p||!t)return{ok:false,msg:'Non è un tuo edificio'};
+  if(t==='forte')return{ok:false,msg:'I forti non si migliorano: costruiscine un altro'};
+  const L=lvl(g,c);if(L>=3)return{ok:false,msg:'Già al livello massimo'};const k=upCost(g,c);if(P.gold<k)return{ok:false,msg:'Oro insufficiente ('+k+')'};
+  P.gold-=k;g.lvl.set(c,L+1);return{ok:true,msg:B[t].n+' al livello '+(L+1)}}
+// arruolamento: l'oro diventa esercito, i beni servono per equipaggiare i soldati
+function recruitMax(g,p){const P=g.players[p];return Math.max(0,Math.floor(Math.min(maxT(P)*1.5-P.troops,P.gold/RECRUIT.gold,P.goods/RECRUIT.goods)))}
+function recruit(g,p,n){const P=g.players[p];n=Math.floor(Math.min(n,maxT(P)*1.5-P.troops));if(n<50)return{ok:false,msg:'Esercito già al massimo'};
+  const cg=Math.ceil(n*RECRUIT.gold),cb=Math.ceil(n*RECRUIT.goods);
+  if(P.gold<cg)return{ok:false,msg:'Oro insufficiente ('+cg+')'};if(P.goods<cb)return{ok:false,msg:'Beni insufficienti ('+cb+'): servono per equipaggiare i soldati'};
+  P.gold-=cg;P.goods-=cb;P.troops+=n;return{ok:true,msg:'Arruolati '+n+' soldati',n}}
+function econ(g){const T=g.M.ter,E=g.players.map(()=>({city:0,cap:0,farm:0,fac:0,mine:0,port:0}));
+  for(const[c,t]of g.bld){const o=g.owner[c];if(o<0)continue;const L=lvl(g,c),e=E[o];
+    if(t==='citta')e.city+=L;else if(t==='capitale')e.cap+=L;else if(t==='fattoria')e.farm+=L*FARM_T[T[c]];else if(t==='fabbrica')e.fac+=L;else if(t==='miniera')e.mine+=L*(MINE_T[T[c]]||1);else if(t==='porto')e.port+=L}
+  const win=ecoWin(g);
+  for(const P of g.players){if(!P.alive)continue;const n=P.nb,e=E[P.id];P.eco=e;
     const fm=P.mods.some(m=>m.k==='food')?.4:1,ws=wsCount(g,P.id);
-    const tk=tkCount(g,P.id),gi=5+P.cells*.02+n.citta*10+(n.capitale||0)*15+n.fabbrica*3-ws*WS.upkeep-tk*TK.upkeep,fi=(2+P.cells*.012+n.fattoria*25)*fm-P.troops*.0004,bi=n.fabbrica*12-P.troops*.0002;
+    const gi=5+P.cells*.01+e.city*12+e.cap*20+e.fac*4+e.mine*15-ws*WS.upkeep,fi=(2+P.cells*.008+e.farm*25)*fm-P.troops*.0004,bi=e.fac*14-P.troops*.0002;
     P.gold=Math.max(0,P.gold+gi);P.food=Math.max(0,P.food+fi);P.goods=Math.max(0,P.goods+bi);P.inc={g:gi,f:fi,b:bi};
     P.mult=(P.food>0||fi>=0?1.15:.7)*(P.goods>0||bi>=0?1.1:.9);
-    if(!P.human&&g.t>=P.nextBuild){P.nextBuild=g.t+10+Math.random()*12;
-      let t=fi<0||P.food<50?'fattoria':bi<0&&P.goods<80?'fabbrica':n.porto<1+n.citta/2&&Math.random()<.5?'porto':n.forte<n.citta&&Math.random()<.25?'forte':Math.random()<.6?'citta':TYPES[(Math.random()*4)|0];
-      if(P.gold>=cost(P,t)){const c=findSpot(g,P,t);if(c>=0)build(g,P.id,c,t)}}
-    for(const w of g.navy)if(w.o===P.id&&w.hp<WS.hp&&g.t-w.fire>6)w.hp=Math.min(WS.hp,w.hp+2);
-    for(const k of g.tanks)if(k.o===P.id&&k.hp<TK.hp&&g.t-k.fire>6&&!k.path)k.hp=Math.min(TK.hp,k.hp+2);// riparazione lontano dagli scontri
-    if(!P.human&&n.citta+n.capitale>0&&Math.random()<.02&&g.tanks.length<40&&tkCount(g,P.id)<Math.min(3,1+Math.floor(n.citta/3))&&P.gold>tkCost(g,P)*1.5&&P.troops>TK.troops*3){
-      const cs=[];for(const[c,t]of g.bld)if((t==='citta'||t==='capitale')&&g.owner[c]===P.id)cs.push(c);if(cs.length)buyTank(g,P.id,cs[(Math.random()*cs.length)|0])}
-    if(!P.human&&n.porto>0&&Math.random()<.015&&g.navy.length<40&&wsCount(g,P.id)<Math.min(3,1+Math.floor(n.porto/3))&&P.gold>wsCost(g,P)*1.5){
+    if(P.human){P.ecoT=gi>=win?(P.ecoT||0)+1:0}
+    for(const w of g.navy)if(w.o===P.id&&w.hp<WS.hp&&g.t-w.fire>6)w.hp=Math.min(WS.hp,w.hp+2);// riparazione lontano dagli scontri
+    if(P.human)continue;
+    // ---- scelte economiche dei bot ----
+    if(g.t>=P.nextBuild){P.nextBuild=g.t+10+Math.random()*12;
+      let t=fi<0||P.food<50?'fattoria':bi<0&&P.goods<80?'fabbrica':Math.random()<.25?'miniera':n.porto<1+n.citta/2&&Math.random()<.5?'porto':n.forte<n.citta&&Math.random()<.2?'forte':Math.random()<.6?'citta':TYPES[(Math.random()*TYPES.length)|0];
+      if(P.gold>=cost(P,t)){const c=findSpot(g,P,t);if(c>=0)build(g,P.id,c,t)}
+      else if(P.gold>3000&&Math.random()<.5){// migliora un edificio (prima città, capitale e miniere)
+        let best=-1,bs=-1;for(const[c,tt]of g.bld){if(g.owner[c]!==P.id||tt==='forte'||lvl(g,c)>=3)continue;const s=(tt==='citta'||tt==='capitale'||tt==='miniera'?2:1)+Math.random();if(s>bs){bs=s;best=c}}
+        if(best>=0&&upCost(g,best)<P.gold*.6)upgrade(g,P.id,best)}}
+    if(P.gold>2000&&P.troops<maxT(P)*.7&&Math.random()<.2){const n2=Math.min(maxT(P)*.25,(P.gold-1000)/RECRUIT.gold,P.goods/RECRUIT.goods);if(n2>200)recruit(g,P.id,n2)}
+    if(n.porto>0&&Math.random()<.015&&g.navy.length<40&&wsCount(g,P.id)<Math.min(3,1+Math.floor(n.porto/3))&&P.gold>wsCost(g,P)*1.5){
       const ports=[];for(const[c,t]of g.bld)if(t==='porto'&&g.owner[c]===P.id)ports.push(c);if(ports.length)buyWarship(g,P.id,ports[(Math.random()*ports.length)|0])}}}
 
 // ---- commercio: navi tra porti dello stesso impero o di alleati ----
@@ -309,23 +339,32 @@ function earn(g,p,v,c,what='oro'){const P=g.players[p];if(what==='oro'&&P.mods.s
   if(P.human){g.floats.push({c,txt:'+'+v+' '+what,t:g.t});if(what==='oro')g.tradeLog.push([g.t,v])}}
 // carovane: carri via terra tra edifici e città dello stesso impero o di partner commerciali
 function landPath(g,a,b,o){const k=a+'>'+b,{M}=g,{nb,country,dist,par}=M,okc=c=>isPartner(g,o,g.owner[c]);
-  const old=g.paths.get(k);if(old!==undefined){if(old===null||old.every(okc))return old}
-  const path=astar(g,[a],b,x=>country[x]&&okc(x),20000);
+  const old=g.paths.get(k);if(old!==undefined){if(old===null||old.every((c,i)=>i%4!==0||okc(c)))return old}/* controllo a campione: i veicoli si fermano comunque se la strada è tagliata */
+  const path=astar(g,[a],b,x=>country[x]&&okc(x),8000);
   g.paths.set(k,path);return path}
-function caravans(g){if(g.carts.length>=70)return;const{M}=g,blds=[],cities=[];
-  for(const[c,t]of g.bld){if(g.owner[c]<0||t==='porto')continue;blds.push(c);if(t==='citta')cities.push(c)}
-  let made=0,news=0;
-  for(const a of blds){if(made>=3||Math.random()>1/14)continue;const o=g.owner[a],ax=a%M.W,ay=(a/M.W)|0;
-    const ds=cities.filter(b=>{if(b===a||!isPartner(g,o,g.owner[b]))return false;let dx=Math.abs(b%M.W-ax);dx=Math.min(dx,M.W-dx);return dx+Math.abs(((b/M.W)|0)-ay)<170});
-    if(!ds.length)continue;const b=ds[(Math.random()*ds.length)|0];if(!g.paths.has(a+'>'+b)){if(news>=1)continue;news++}
-    const path=landPath(g,a,b,o);if(!path||path.length<5)continue;
-    const kind={fattoria:'cibo',fabbrica:'beni',citta:'oro'}[g.bld.get(a)];
-    g.carts.push({from:a,to:b,o,path,kind,start:g.t,eta:g.t+path.length*.1,col:g.players[o].col});made++}}
+// carovane via terra: da ogni edificio produttivo verso città, capitale, porti e fabbriche, tuoi o dei partner.
+// Con un accordo commerciale (o un'alleanza) i veicoli passano il confine e il commercio estero rende di più.
+const CART_SRC={fattoria:'cibo',fabbrica:'beni',miniera:'oro',citta:'oro',capitale:'oro',porto:'beni'};
+const CART_DST={citta:1,capitale:1,porto:1,fabbrica:1};
+const CART_MAX=320,CART_SPEED=.14;
+function caravans(g){if(g.carts.length>=CART_MAX)return;const{M}=g,W=M.W,src=[],dst=new Map(),np=g.players.length;
+  for(const[c,t]of g.bld){const o=g.owner[c];if(o<0)continue;if(CART_SRC[t])src.push(c);if(CART_DST[t]){let a=dst.get(o);if(!a)dst.set(o,a=[]);a.push(c)}}
+  const rm=rel(g),partners=o=>{const out=[];for(let q=0;q<np;q++)if(rm[o*np+q]===1&&dst.has(q))out.push(q);return out};// io stesso, alleati, accordi
+  let news=0;const made={};// ogni impero fa partire al massimo 3 veicoli al secondo
+  for(let i=src.length-1;i>0;i--){const j=(Math.random()*(i+1))|0;[src[i],src[j]]=[src[j],src[i]]}
+  for(const a of src){const o=g.owner[a];if((made[o]||0)>=3||Math.random()>lvl(g,a)/5)continue;const ta=g.bld.get(a),kind=CART_SRC[ta],ax=a%W,ay=(a/W)|0;
+    const ds=[];for(const q of partners(o))for(const b of dst.get(q)){if(b===a||g.bld.get(b)===ta)continue;let dx=Math.abs(b%W-ax);dx=Math.min(dx,W-dx);if(dx+Math.abs(((b/W)|0)-ay)<240)ds.push(b)}
+    if(!ds.length)continue;
+    const foreign=ds.filter(b=>g.owner[b]!==o),pool=foreign.length&&Math.random()<.55?foreign:ds;// l'estero è preferito: rende di più
+    const b=pool[(Math.random()*pool.length)|0];if(!g.paths.has(a+'>'+b)){if(news>=3)continue;news++}
+    const path=landPath(g,a,b,o);if(!path||path.length<4)continue;
+    g.carts.push({from:a,to:b,o,path,kind,lv:lvl(g,a),start:g.t,eta:g.t+path.length*CART_SPEED,col:g.players[o].col});made[o]=(made[o]||0)+1;if(g.carts.length>=CART_MAX)return}}
 function stepCarts(g){for(const c of g.carts){const n=c.path.length,i=Math.min(n-1,Math.floor((g.t-c.start)/(c.eta-c.start)*(n-1)));
     if(!isPartner(g,c.o,g.owner[c.path[i]])){c.done=true;continue}// carro catturato o strada interrotta
     if(g.t<c.eta)continue;c.done=true;const b=g.owner[c.to];if(!isPartner(g,c.o,b))continue;
-    const v=Math.round((c.kind==='oro'?15:c.kind==='cibo'?30:20)+n*(c.kind==='oro'?.3:.2));
-    earn(g,b,v,c.to,c.kind);if(b!==c.o)earn(g,c.o,Math.round(v*.5),c.from,'oro')}
+    const v=Math.round(((c.kind==='oro'?20:c.kind==='cibo'?30:25)+n*.3)*(c.lv||1));
+    if(b!==c.o){earn(g,b,Math.round(v*1.5),c.to,c.kind);earn(g,c.o,Math.round(v*.8),c.from,'oro')}// commercio estero: guadagnano tutti e due
+    else earn(g,b,v,c.to,c.kind)}
   g.carts=g.carts.filter(c=>!c.done)}
 // ---- navi da guerra ----
 const wsCap=P=>2+P.nb.porto*2;
@@ -366,11 +405,9 @@ function stepNavy(g){const{M}=g,W=M.W,R2=WS.range*WS.range;
     let best=null,bd=R2+1,kind=0,bc=-1;
     for(const e of g.navy){if(e===w||e.hp<=0||!hostile(g,w.o,e.o))continue;const d=d2(w.cell,e.cell);if(d<bd){bd=d;best=e;kind=3;bc=e.cell}}
     if(!best)for(const b of g.boats){if(b.sunk||!hostile(g,w.o,b.a))continue;const c=along(b,g.t),d=d2(w.cell,c);if(d<bd){bd=d;best=b;kind=2;bc=c}}
-    if(!best)for(const e of g.tanks){if(e.hp<=0||!hostile(g,w.o,e.o))continue;const d=d2(w.cell,e.cell);if(d<bd){bd=d;best=e;kind=4;bc=e.cell}}
     if(!best)for(const s of g.ships){if(s.sunk||!hostile(g,w.o,s.o))continue;const c=along(s,g.t),d=d2(w.cell,c);if(d<bd){bd=d;best=s;kind=1;bc=c}}
     w.tgt=bc;if(!best)continue;w.fire=g.t;const A=g.players[w.o];
-    if(kind===4){best.hp-=2;if(best.hp<=0){g.hits[key(w.o,best.o)]=g.t;unitNote(g,w.o,best.o,'carro armato')}}
-    else if(kind===3){best.hp-=2.5;if(best.hp<=0){g.hits[key(w.o,best.o)]=g.t;navyNote(g,w.o,best.o,'nave da guerra')}}
+    if(kind===3){best.hp-=2.5;if(best.hp<=0){g.hits[key(w.o,best.o)]=g.t;navyNote(g,w.o,best.o,'nave da guerra')}}
     else if(kind===2){best.troops-=Math.max(20,best.troops*.07);if(best.troops<10){best.sunk=true;g.hits[key(w.o,best.a)]=g.t;navyNote(g,w.o,best.a,'flotta da sbarco')}}
     else{best.hp-=2.5;if(best.hp<=0){best.sunk=true;A.gold+=40;g.hits[key(w.o,best.o)]=g.t;navyNote(g,w.o,best.o,'nave mercantile')}}}
   g.navy=g.navy.filter(w=>w.hp>0)}
@@ -387,64 +424,17 @@ function navyAI(g){const{M}=g,W=M.W;let ports=null,searches=0;
       for(let i=0;i<30;i++){const x=(pc%W+Math.round((Math.random()*2-1)*20)+W)%W,y=((pc/W)|0)+Math.round((Math.random()*2-1)*20);if(y<0||y>=M.H)continue;const c=y*W+x;if(!M.country[c]){tgt=c;break}}}
     if(tgt>=0){searches++;const p=waterPath(g,w.cell,tgt,6000);if(p){w.path=p;w.prog=0}}}}
 
-// ---- carri armati ----
-const tkCap=P=>2+P.nb.citta+2*(P.nb.capitale||0);
-const tkCount=(g,p)=>{let n=0;for(const k of g.tanks)if(k.o===p)n++;return n};
-const tkCost=(g,P)=>Math.round(TK.cost*TK.k**tkCount(g,P.id));
-function buyTank(g,p,city){const P=g.players[p],t=g.bld.get(city);
-  if((t!=='citta'&&t!=='capitale')||g.owner[city]!==p)return{ok:false,msg:'I carri si arruolano in una tua città o nella capitale'};
-  if(tkCount(g,p)>=tkCap(P))return{ok:false,msg:'Limite di '+tkCap(P)+' carri: costruisci altre città'};
-  const c=tkCost(g,P);if(P.gold<c)return{ok:false,msg:'Oro insufficiente ('+c+')'};
-  if(P.troops<TK.troops*1.2)return{ok:false,msg:'Servono almeno '+Math.round(TK.troops*1.2)+' truppe'};
-  P.gold-=c;P.troops-=TK.troops;const k={id:++g.navyId,o:p,cell:city,hp:TK.hp,path:null,prog:0,next:g.t+3,tgt:-1,fire:-9};g.tanks.push(k);
-  return{ok:true,msg:'Carro armato pronto',tank:k}}
-// un carro passa sulle terre tue, alleate, libere o nemiche (non su quelle di partner commerciali o in tregua)
-const tkPass=(g,o)=>n=>{if(!g.M.country[n])return false;const w=g.owner[n];return w===o||w<0||isAlly(g,o,w)||hostile(g,o,w)};
-function orderTank(g,id,cell){const k=g.tanks.find(x=>x.id===id);if(!k)return{ok:false,msg:'Carro non trovato'};
-  if(!g.M.country[cell])return{ok:false,msg:'I carri vanno sulla terraferma'};
-  const w=g.owner[cell];if(w>=0&&w!==k.o&&!isAlly(g,k.o,w)&&!hostile(g,k.o,w))return{ok:false,msg:truceLeft(g,k.o,w)?'Sei in tregua con '+g.players[w].name:'Hai un accordo commerciale con '+g.players[w].name+': annullalo prima'};
-  const p=astar(g,[k.cell],cell,tkPass(g,k.o),40000);if(!p)return{ok:false,msg:'Il carro non può arrivare lì'};
-  k.path=p;k.prog=0;k.next=g.t+30;const foe=p.some(c=>g.owner[c]!==k.o&&!isAlly(g,k.o,g.owner[c]));
-  return{ok:true,msg:foe?'Carro in marcia: conquisterà le terre lungo la strada':'Carro in marcia'}}
-// conquista della cella c da parte del carro (paga con le truppe del suo impero)
-function tkTake(g,k,c){const A=g.players[k.o],o=g.owner[c];if(o===k.o||isAlly(g,k.o,o))return true;if(!g.M.country[c])return false;
-  if(o>=0&&!hostile(g,k.o,o))return false;
-  const D=o>=0?g.players[o]:null,den=D?D.troops/Math.max(1,D.cells):0;
-  const cost=(D?(12+den*2)*.8*(D.human?(DIFF[A.diff]||DIFF.normale).defH:1)*defMul(g,c):6)*TER_COST[g.M.ter[c]];
-  if(A.troops<cost)return false;A.troops-=cost;if(D){D.troops=Math.max(0,D.troops-den*.6);g.hits[key(k.o,o)]=g.t;dealBroken(g,k.o,o);D.lastAtk={id:k.o,t:g.t}}
-  setOwner(g,c,k.o);if(D&&D.cells===0)kill(g,D,A);return true}
-function stepTanks(g){const{M}=g,W=M.W,R2=TK.range*TK.range,F2=FORT_RANGE*FORT_RANGE;
+// ---- forti: sparano alle navi da guerra nemiche nel loro raggio (griglia 16×16 per non confrontare tutto con tutto) ----
+function stepForts(g){const{M}=g,W=M.W,F2=FORT_RANGE*FORT_RANGE;
   const d2=(a,b)=>{let dx=Math.abs(a%W-b%W);dx=Math.min(dx,W-dx);const dy=((a/W)|0)-((b/W)|0);return dx*dx+dy*dy};
-  for(const k of g.tanks){if(k.hp<=0)continue;const A=g.players[k.o];
-    if(k.path){const prev=Math.floor(k.prog);k.prog+=.1/TK.speed*(g.rail[k.cell]?3:1);/* sui binari va 3 volte più veloce */const i=Math.min(k.path.length-1,Math.floor(k.prog));
-      for(let j=prev+1;j<=i;j++){const c=k.path[j];
-        if(!tkTake(g,k,c)){k.path=null;if(A.human)g.events.push(A.troops<50?'Carro fermo: truppe finite':'Carro fermo: strada bloccata');break}
-        k.cell=c;for(let q=0;q<4;q++){const n=M.nb[c*4+q];if(n>=0&&M.country[n]&&g.owner[n]!==k.o)tkTake(g,k,n)}}// apre un corridoio largo 3
-      if(k.path&&i>=k.path.length-1)k.path=null}
-    // duello con i carri nemici vicini
-    let best=null,bd=R2+1;for(const e of g.tanks){if(e===k||e.hp<=0||!hostile(g,k.o,e.o))continue;const d=d2(k.cell,e.cell);if(d<bd){bd=d;best=e}}
-    k.tgt=best?best.cell:-1;if(best){k.fire=g.t;best.hp-=3;if(best.hp<=0){g.hits[key(k.o,best.o)]=g.t;unitNote(g,k.o,best.o,'carro armato')}}}
-  // i forti sparano a carri e navi nemiche nel loro raggio (griglia a caselle 16×16 per non confrontare tutto con tutto)
   if(g.fortGridN!==g.forts.length){g.fortGridN=g.forts.length;g.fortGrid=new Map();for(const f of g.forts){if(g.bld.get(f)!=='forte')continue;const k=((f/W)>>4)*1000+((f%W)>>4);(g.fortGrid.get(k)||g.fortGrid.set(k,[]).get(k)).push(f)}}
   const shots=new Map();
-  for(const e of [...g.tanks,...g.navy]){if(e.hp<=0)continue;const bx=(e.cell%W)>>4,by=((e.cell/W)|0)>>4;
+  for(const e of g.navy){if(e.hp<=0)continue;const bx=(e.cell%W)>>4,by=((e.cell/W)|0)>>4;
     for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++){const fs=g.fortGrid.get((by+dy)*1000+((bx+dx+(W>>4)+1)%((W>>4)+1)));if(!fs)continue;
       for(const f of fs){const o=g.owner[f];if(o<0||!hostile(g,o,e.o))continue;const d=d2(f,e.cell);if(d>F2)continue;const s=shots.get(f);if(!s||d<s.d)shots.set(f,{d,e})}}}
-  for(const[f,{e}]of shots){const o=g.owner[f];e.hp-=2;(g.fortFire||(g.fortFire={}))[f]={t:g.t,c:e.cell};if(e.hp<=0&&e.hp>-2)unitNote(g,o,e.o,g.navy.includes(e)?'nave da guerra':'carro armato')}
-  g.tanks=g.tanks.filter(k=>k.hp>0&&g.players[k.o].alive)}
-function unitNote(g,a,b,what){const A=g.players[a],Bp=g.players[b];const art=what==='carro armato'?'un':'una';
-  if(A.human)g.events.push('Hai distrutto '+art+' '+what+' di '+Bp.name);else if(Bp.human)g.events.push(A.name+' ha distrutto '+art+(art==='un'?' tuo ':' tua ')+what+'!')}
-// i carri dei bot puntano alla capitale o al centro del vicino ostile più debole
-function tankAI(g){const{M}=g,W=M.W;let searches=0;// al massimo 2 ricerche di percorso al secondo: niente scatti
-  for(const k of g.tanks){const P=g.players[k.o];if(P.human||k.path||g.t<k.next)continue;if(searches>=2)break;k.next=g.t+6+Math.random()*6;
-    const d=DIFF[P.diff]||DIFF.normale;if(P.troops<maxT(P)*d.thr)continue;
-    const s=neighbors(g,P.id);let tgt=null,best=1e18;
-    for(const o of s.keys()){if(o<0||!hostile(g,P.id,o))continue;const Q=g.players[o];if(Q.human&&Math.random()>Math.min(1,g.t/d.aggrT))continue;
-      const den=Q.troops/Math.max(1,Q.cells);if(den<best){best=den;tgt=Q}}
-    if(!tgt)continue;let goal=-1;for(const[c,t]of g.bld)if(t==='capitale'&&g.owner[c]===tgt.id){goal=c;break}
-    const dist=c=>{let dx=Math.abs(c%W-k.cell%W);dx=Math.min(dx,W-dx);return dx+Math.abs(((c/W)|0)-((k.cell/W)|0))};
-    if(goal<0||dist(goal)>160){const c=Math.round(tgt.cy)*W+((Math.round(tgt.cx)%W)+W)%W;if(g.owner[c]===tgt.id&&dist(c)<=160)goal=c}
-    if(goal<0)continue;searches++;const p=astar(g,[k.cell],goal,tkPass(g,P.id),12000);if(p){k.path=p;k.prog=0}}}
+  for(const[f,{e}]of shots){const o=g.owner[f];e.hp-=2;(g.fortFire||(g.fortFire={}))[f]={t:g.t,c:e.cell};if(e.hp<=0&&e.hp>-2)unitNote(g,o,e.o,'nave da guerra')}}
+function unitNote(g,a,b,what){const A=g.players[a],Bp=g.players[b];
+  if(A.human)g.events.push('Hai distrutto una '+what+' di '+Bp.name);else if(Bp.human)g.events.push(A.name+' ha distrutto una tua '+what+'!')}
 
 // ---- ferrovie: binari tra i tuoi edifici, treni visibili che portano merci ----
 const RAIL={base:250,perCell:6,trainSpeed:.035,maxTrains:70};
@@ -547,15 +537,16 @@ function answer(g,yes){const o=g.offer;if(!o)return null;g.offer=null;const H=g.
 function centroids(g){const W=g.M.W;for(const p of g.players){if(p.cells<=0)continue;let a=Math.atan2(p.ss,p.sc);if(a<0)a+=2*Math.PI;p.cx=a/(2*Math.PI)*W;p.cy=p.sy/p.cells}}
 function tick(g,dt){if(g.phase!=='play'||g.over)return;g.t+=dt;g.acc+=dt;
   for(const p of g.players)if(p.alive){const cap=maxT(p)*1.5;if(p.troops<cap)p.troops=Math.min(cap,p.troops+rate(p,p.human?1:(DIFF[p.diff]||DIFF.normale).grow)*dt)}
-  while(g.acc>=.1){g.acc-=.1;stepAttacks(g);stepNavy(g);stepTanks(g);stepBoats(g);stepShips(g);stepCarts(g);stepTrains(g)}
+  while(g.acc>=.1){g.acc-=.1;stepAttacks(g);stepNavy(g);stepForts(g);stepBoats(g);stepShips(g);stepCarts(g);stepTrains(g)}
   for(const p of g.players)if(!p.human&&p.alive&&g.t>=p.next){p.next=g.t+(DIFF[p.diff]||DIFF.normale).think*(.6+Math.random()*.8);botThink(g,p)}
-  while(g.sec<=g.t){g.sec+=1;if(g.paths.size>2500){let n=g.paths.size-2000;for(const k of g.paths.keys()){g.paths.delete(k);if(--n<=0)break}}/* rotte in memoria: si tengono le più recenti */econ(g);trade(g);caravans(g);navyAI(g);tankAI(g);trains(g);for(const P of g.players)botRails(g,P);events(g);offers(g);while(g.capLost.length){const P=g.players[g.capLost.pop()];centroids(g);newCapital(g,P)}while(g.tradeLog.length&&g.t-g.tradeLog[0][0]>60)g.tradeLog.shift()}
+  while(g.sec<=g.t){g.sec+=1;if(g.paths.size>2500){let n=g.paths.size-2000;for(const k of g.paths.keys()){g.paths.delete(k);if(--n<=0)break}}/* rotte in memoria: si tengono le più recenti */econ(g);trade(g);caravans(g);navyAI(g);trains(g);for(const P of g.players)botRails(g,P);events(g);offers(g);while(g.capLost.length){const P=g.players[g.capLost.pop()];centroids(g);newCapital(g,P)}while(g.tradeLog.length&&g.t-g.tradeLog[0][0]>60)g.tradeLog.shift()}
   if(g.t-g.lastC>=.5){g.lastC=g.t;centroids(g)}
   if(g.t-g.lastD>=20){g.lastD=g.t;diplomacy(g)}
   g.floats=g.floats.filter(f=>g.t-f.t<2.5);
   const h=g.players[0];
   if(!h.alive)g.over='sconfitta';
-  else if(!g.endless&&(h.cells>=g.M.land*.5||g.players.every(p=>p.human||!p.alive)))g.over='vittoria'}
+  else if(!g.endless&&(h.cells>=g.M.land*.5||g.players.every(p=>p.human||!p.alive))){g.over='vittoria';g.winKind='conquista'}
+  else if(!g.endless&&(h.ecoT||0)>=60){g.over='vittoria';g.winKind='economica'}}
 
 // percorsi salvati come differenze tra celle vicine (molto più corti)
 function rleCells(p){if(!p.length)return'';const out=[p[0]];for(let i=1;i<p.length;i++)out.push(p[i]-p[i-1]);return out.join(',')}
@@ -563,23 +554,23 @@ function unrleCells(s){if(!s)return[];const v=s.split(',').map(Number);for(let i
 function rle(arr){let s='';for(let i=0;i<arr.length;){const v=arr[i]+1;let n=1;while(i+n<arr.length&&arr[i+n]+1===v&&n<255)n++;s+=String.fromCharCode(v,n);i+=n}return btoa(s)}
 const MAPV=5;// cambia quando cambia la mappa: i salvataggi vecchi non sono compatibili
 function save(g){return JSON.stringify({v:2,mapV:MAPV,mapW:g.M.W,set:g.set,t:g.t,phase:g.phase,over:g.over,endless:!!g.endless,attacks:g.attacks.map(({a,t,troops})=>({a,t,troops})),boats:g.boats,
-  bld:[...g.bld],allies:[...g.allies],deals:[...g.deals],truce:g.truce,nextOffer:g.nextOffer,navyId:g.navyId,
-  navy:g.navy.map(({id,o,cell,hp})=>({id,o,cell,hp})),tanks:g.tanks.map(({id,o,cell,hp})=>({id,o,cell,hp})),rails:g.rails.map(r=>({a:r.a,b:r.b,p:rleCells(r.path)})),hits:g.hits,asked:g.asked,
+  bld:[...g.bld],lvl:[...g.lvl],allies:[...g.allies],deals:[...g.deals],truce:g.truce,nextOffer:g.nextOffer,navyId:g.navyId,
+  navy:g.navy.map(({id,o,cell,hp})=>({id,o,cell,hp})),rails:g.rails.map(r=>({a:r.a,b:r.b,p:rleCells(r.path)})),hits:g.hits,asked:g.asked,
   players:g.players.map(({cells,cx,cy,sc,ss,sy,...p})=>p),owner:rle(g.owner),date:Date.now()})}
 function load(mapData,txt){const s=JSON.parse(txt);if(s.mapW!==mapData.W||s.mapV!==MAPV)throw new Error('vecchio');
   const M=makeMap(mapData,s.set.region),g=newGame(M,s.set);
   Object.assign(g,{endless:!!s.endless,t:s.t,sec:Math.ceil(s.t),lastC:s.t,lastD:s.t,phase:s.phase,over:s.over,attacks:s.attacks,boats:s.boats||[],
-    allies:watchSet(g,new Set(s.allies)),deals:watchSet(g,new Set(s.deals||[])),truce:s.truce||{},nextOffer:s.nextOffer||s.t+60,navyId:s.navyId||0,
+    lvl:new Map(s.lvl||[]),allies:watchSet(g,new Set(s.allies)),deals:watchSet(g,new Set(s.deals||[])),truce:s.truce||{},nextOffer:s.nextOffer||s.t+60,navyId:s.navyId||0,
     rails:(s.rails||[]).map(r=>({a:r.a,b:r.b,path:unrleCells(r.p)})),
-    navy:(s.navy||[]).map(w=>({...w,path:null,prog:0,next:0,tgt:-1,fire:-9})),tanks:(s.tanks||[]).map(k=>({...k,path:null,prog:0,next:s.t+3,tgt:-1,fire:-9})),hits:s.hits||{},asked:s.asked||{}});
+    navy:(s.navy||[]).map(w=>({...w,path:null,prog:0,next:0,tgt:-1,fire:-9})),hits:s.hits||{},asked:s.asked||{}});
   for(const[c,t]of s.bld)place(g,c,t);
   for(const r of g.rails)for(const c of r.path)g.rail[c]=1;
   for(const p of s.players){g.players.push({mods:[],nextEv:s.t+60,...p,cells:0,cx:0,cy:0,sc:0,ss:0,sy:0});g.border.push(new Set());g.coast.push(new Set())}
   const b=atob(s.owner);let k=0;for(let i=0;i<b.length;i+=2){const v=b.charCodeAt(i)-1,n=b.charCodeAt(i+1);g.owner.fill(v,k,k+n);k+=n}
   for(let c=0;c<M.N;c++)if(g.owner[c]>=0){const P=g.players[g.owner[c]],x=c%M.W;P.cells++;P.sc+=M.cosx[x];P.ss+=M.sinx[x];P.sy+=(c/M.W)|0;if(M.coast[c])g.coast[g.owner[c]].add(c)}
   for(let c=0;c<M.N;c++)upd(g,c);centroids(g);
-  for(const P of g.players){P.nb.forte=P.nb.forte||0;P.nb.capitale=P.nb.capitale||0;if(P.alive&&!P.nb.capitale)newCapital(g,P)}// salvataggi di prima delle capitali
+  for(const P of g.players){P.nb.miniera=P.nb.miniera||0;P.nb.forte=P.nb.forte||0;P.nb.capitale=P.nb.capitale||0;if(P.alive&&!P.nb.capitale)newCapital(g,P)}// salvataggi di prima delle capitali
   return g}
-return{RAIL,STATION,planRail,buildRail,TER_COST,TER_NAME,TK,FORT_RANGE,COVER,tkCap,tkCount,tkCost,buyTank,orderTank,defMul,WS,wsCap,wsCount,wsCost,buyWarship,orderShip,answer,truceLeft,hostile,along,PRICE,isPartner,proposeDeal,endDeal,market,B,TYPES,cost,canBuild,build,coastal,propose,breakAlly,isAlly,allyCount,reachable,TREGUA,naval,makeMap,newGame,start,canSpawn,launch,tick,neighbors,save,load,maxT,rate,DIFF};
+return{CART_SRC,ECO_WIN,ecoWin,FARM_T,MINE_T,RECRUIT,lvl,upCost,upgrade,recruit,recruitMax,RAIL,STATION,planRail,buildRail,TER_COST,TER_NAME,FORT_RANGE,COVER,defMul,WS,wsCap,wsCount,wsCost,buyWarship,orderShip,answer,truceLeft,hostile,along,PRICE,isPartner,proposeDeal,endDeal,market,B,TYPES,cost,canBuild,build,coastal,propose,breakAlly,isAlly,allyCount,reachable,TREGUA,naval,makeMap,newGame,start,canSpawn,launch,tick,neighbors,save,load,maxT,rate,DIFF};
 })();
 if(typeof module!=='undefined')module.exports=Logic;

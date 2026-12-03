@@ -138,8 +138,9 @@ p{margin:0;opacity:.85}.hint{font-size:13px;opacity:.7}
   <h2>Mercato e commercio</h2>
   <p class="hint" id="mkStock"></p>
   <div class="list" id="mkRows"></div>
+  <div class="row"><span>Esercito</span><div class="list" id="mkArmy"></div></div>
   <div class="row"><span>Partner commerciali</span><p id="mkPartners" class="hint"></p></div>
-  <p class="hint">Le navi partono dai porti e i carri da fattorie, fabbriche e città verso le città tue o dei partner. Per avere nuovi partner tocca un impero e proponi un accordo commerciale o un'alleanza.</p>
+  <p class="hint">Le navi partono dai porti; carri, camion e furgoni partono da fattorie, fabbriche, miniere e città verso città, porti e fabbriche tuoi o dei partner. Con un accordo passano il confine e il commercio estero rende di più a tutti e due (pallino bianco sul veicolo). Per avere nuovi partner tocca un impero e proponi un accordo commerciale o un'alleanza.</p>
   <button class="pri" id="mkClose">Torna alla mappa</button>
 </div></div>
 
@@ -151,9 +152,10 @@ p{margin:0;opacity:.85}.hint{font-size:13px;opacity:.7}
     <p><b>Costruisci.</b> Tocca il tuo territorio. Fattorie fanno cibo, fabbriche fanno beni, città danno oro e più truppe, porti fanno partire le navi mercantili. Senza cibo o beni l'esercito cresce piano e scoppiano ribellioni.</p>
     <p><b>Pausa.</b> Il pulsante II ferma il tempo: puoi guardare la mappa, costruire e dare ordini con calma, poi riprendi con ▶.</p>
     <p><b>Capitale.</b> La stella dorata è la tua capitale: dà oro, truppe e difesa. Se cade perdi truppe e oro e il governo si sposta. Prendere quella nemica dà bottino.</p>
-    <p><b>Forti.</b> Raddoppiano la difesa in un cerchio intorno a sé e sparano a carri e navi nemiche. Mettili sul confine.</p>
-    <p><b>Carri armati.</b> Tocca una tua città o la capitale e arruola un carro. Toccalo, poi tocca una terra: ci va da solo e conquista quello che attraversa, pagando con le tue truppe. Combatte i carri nemici.</p>
-    <p><b>Ferrovie.</b> Tocca un tuo edificio, premi "Ferrovia da qui" e poi tocca un altro edificio: vedi il percorso e il costo prima di costruire. I treni portano oro, cibo e beni tra le stazioni collegate e i carri armati sui binari corrono 3 volte più veloci. Se il nemico taglia la linea i treni si fermano.</p>
+    <p><b>Forti.</b> Raddoppiano la difesa in un cerchio intorno a sé e sparano alle navi nemiche. Mettili sul confine.</p>
+    <p><b>Economia.</b> Ogni edificio si migliora fino al livello 3 e produce di più. Le fattorie rendono di più in pianura e sui fiumi; le miniere si costruiscono su colline e montagne e danno tanto oro. Le città danno oro e fanno crescere l'esercito. Con "Arruola" trasformi oro e beni in soldati.</p>
+    <p><b>Vittoria economica.</b> Oltre alla conquista puoi vincere con l'economia: tieni le entrate d'oro sopra la soglia (1000 oro/s sul Mondo, meno sulle mappe piccole) per 60 secondi.</p>
+    <p><b>Ferrovie.</b> Tocca un tuo edificio, premi "Ferrovia da qui" e poi tocca un altro edificio: vedi il percorso e il costo prima di costruire. I treni portano oro, cibo e beni tra le stazioni collegate. Se il nemico taglia la linea i treni si fermano.</p>
     <p><b>Flotta.</b> Tocca un tuo porto e vara una nave da guerra. Toccala per selezionarla, poi tocca il mare per spostarla. Spara da sola a navi e barche di chi non è tuo alleato o partner.</p>
     <p><b>Diplomazia.</b> Tocca un impero per allearti, firmare un accordo commerciale o attaccarlo. Anche gli altri imperi ti faranno proposte: pace, alleanze, scambi, a volte minacce. Hai 30 secondi per rispondere.</p>
     <p><b>Commercio.</b> Carri e navi viaggiano tra i tuoi edifici e quelli dei partner e portano oro, cibo e beni. Dal pulsante Mercato compri e vendi.</p>
@@ -186,7 +188,7 @@ const DIF=[['facile','Facile'],['normale','Normale'],['difficile','Difficile']];
 const STA=[['punto','Da un punto'],['stato','Uno stato intero']];
 let set={region:'mondo',bots:20,diff:'normale',start:'punto',pauseOffers:'si'};
 try{Object.assign(set,JSON.parse(store.get('fm_set')||'{}'))}catch(e){}
-let sel=-1,selShip=0,selTank=0,railFrom=-1,railPlan=null,actSig='';const esc=t=>String(t).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+let sel=-1,selShip=0,railFrom=-1,railPlan=null,actSig='';const esc=t=>String(t).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 let g=null,M=null,off=null,octx=null,img=null,view={z:3,x:0,y:0},speed=1,paused=true,pick=-1,endShown=false;
 
 let ovOpen=false,userPaused=false;
@@ -246,7 +248,6 @@ function draw(){const d=devicePixelRatio||1,z=view.z;ctx.setTransform(d,0,0,d,0,
   for(const s of g.ships)drawShip(s,z);
   for(const c of g.carts)drawCart(c,z);
   for(const w of g.navy)drawWar(w,z);
-  for(const k of g.tanks)drawTank(k,z);
   if(g.fortFire)for(const f in g.fortFire){const e=g.fortFire[f];if(g.t-e.t>.35||jump(+f,e.c))continue;const a=+f,x=view.x+(a%M.W+.5)*z,y=view.y+(((a/M.W)|0)+.5)*z,tx=view.x+(e.c%M.W+.5)*z,ty=view.y+(((e.c/M.W)|0)+.5)*z;
     ctx.strokeStyle='#ffb347';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(tx,ty);ctx.stroke();ctx.fillStyle='rgba(255,140,40,.85)';ctx.beginPath();ctx.arc(tx,ty,4+Math.random()*4,0,7);ctx.fill()}
   for(const b of g.boats)drawBoat(b,z);
@@ -259,7 +260,8 @@ function draw(){const d=devicePixelRatio||1,z=view.z;ctx.setTransform(d,0,0,d,0,
     const al=!p.human&&Logic.isAlly(g,0,p.id),dl=!p.human&&!al&&Logic.isPartner(g,0,p.id);ctx.font=`600 ${fs*.75}px Saira,sans-serif`;const t=(al?'alleato · ':dl?'accordo · ':'')+fmt(p.troops);
     if(al)ctx.fillStyle='#a6efa0';if(dl)ctx.fillStyle='#9fd8ff';ctx.strokeText(t,x,y+fs*.45);ctx.fillText(t,x,y+fs*.45)}
   if(z>=1.6)for(const[c,t]of g.bld){const o=g.owner[c];const x=view.x+(c%M.W+.5)*z,y=view.y+(((c/M.W)|0)+.5)*z;
-    if(x<-30||x>innerWidth+30||y<-30||y>innerHeight+30)continue;drawIcon(t,x,y,Math.max(13,Math.min(30,z*3))*(t==='capitale'?1.3:1),o>=0?g.players[o].col:[150,150,150])}
+    if(x<-30||x>innerWidth+30||y<-30||y>innerHeight+30)continue;const sz=Math.max(13,Math.min(30,z*3))*(t==='capitale'?1.3:1);drawIcon(t,x,y,sz,o>=0?g.players[o].col:[150,150,150]);
+    const lv=Logic.lvl(g,c);if(lv>1&&z>=2.5){ctx.fillStyle='#f0c43c';ctx.strokeStyle='rgba(0,0,0,.8)';ctx.lineWidth=1;for(let i=0;i<lv;i++){ctx.beginPath();ctx.arc(x+(i-(lv-1)/2)*sz*.32,y+sz*.62,Math.max(2,sz*.11),0,7);ctx.fill();ctx.stroke()}}}
   ctx.font="700 15px 'Saira Condensed',sans-serif";ctx.lineWidth=3;
   for(const f of g.floats){const a=(g.t-f.t)/2.5,x=view.x+(f.c%M.W+.5)*z,y=view.y+(((f.c/M.W)|0)+.5)*z-20-a*30;
     ctx.globalAlpha=1-a;ctx.strokeStyle='rgba(0,0,0,.6)';ctx.fillStyle='#ffd45c';ctx.strokeText(f.txt,x,y);ctx.fillText(f.txt,x,y)}ctx.globalAlpha=1}
@@ -268,6 +270,8 @@ function drawIcon(t,x,y,s,col){const h=s/2;ctx.save();ctx.translate(x,y);
   ctx.fillStyle='rgba(18,22,30,.88)';ctx.strokeStyle=`rgb(${col})`;ctx.lineWidth=2;ctx.beginPath();ctx.roundRect(-h,-h,s,s,s*.22);ctx.fill();ctx.stroke();
   ctx.fillStyle='#f3eee0';ctx.strokeStyle='#f3eee0';ctx.lineWidth=Math.max(1.2,s*.08);const u=s/10;
   if(t==='capitale'){ctx.fillStyle='#f0c43c';ctx.beginPath();for(let i=0;i<10;i++){const r=i%2?1.6*u:3.8*u,a=-Math.PI/2+i*Math.PI/5;ctx.lineTo(Math.cos(a)*r,Math.sin(a)*r)}ctx.closePath();ctx.fill()}
+  else if(t==='miniera'){ctx.beginPath();ctx.moveTo(-3.6*u,3.4*u);ctx.lineTo(0,-.6*u);ctx.lineTo(3.6*u,3.4*u);ctx.closePath();ctx.fill();
+    ctx.strokeStyle='#f0c43c';ctx.lineWidth=Math.max(1.4,s*.1);ctx.beginPath();ctx.moveTo(-2.6*u,-1.2*u);ctx.lineTo(2.2*u,-3.4*u);ctx.stroke();ctx.beginPath();ctx.arc(1.6*u,-2.2*u,1.8*u,-2.6,-.4);ctx.stroke()}
   else if(t==='forte'){ctx.fillRect(-3.4*u,-1*u,6.8*u,4.4*u);for(const x of[-3.4,-1.1,1.2])ctx.fillRect(x*u,-3*u,2.2*u,2.2*u);ctx.fillStyle='rgba(18,22,30,.9)';ctx.fillRect(-.8*u,1.2*u,1.6*u,2.2*u)}
   else if(t==='citta'){ctx.fillRect(-3.5*u,-.5*u,2.2*u,3.5*u);ctx.fillRect(-1*u,-3.2*u,2.2*u,6.2*u);ctx.fillRect(1.6*u,-1.8*u,2*u,4.8*u)}
   else if(t==='fattoria'){ctx.beginPath();ctx.moveTo(0,3.4*u);ctx.lineTo(0,-3.4*u);ctx.stroke();
@@ -294,22 +298,6 @@ function drawWar(w,z){const[x,y,left]=wPos(w,z);if(x<-60||x>innerWidth+60||y<-60
   ctx.fillStyle=`rgb(${P.col})`;ctx.fillRect(-s*.5,-s*.6,s*.32,s*.2);ctx.strokeRect(-s*.5,-s*.6,s*.32,s*.2);
   ctx.restore();
   if(w.hp<Logic.WS.hp){const bw=s*1.2;ctx.fillStyle='rgba(0,0,0,.6)';ctx.fillRect(x-bw/2,y+s*.45,bw,4);ctx.fillStyle=w.hp>50?'#7cc35a':w.hp>25?'#f0c43c':'#e0533c';ctx.fillRect(x-bw/2,y+s*.45,bw*w.hp/Logic.WS.hp,4)}}
-function drawTank(k,z){const[x,y,left]=wPos(k,z);if(x<-60||x>innerWidth+60||y<-60||y>innerHeight+60)return;const P=g.players[k.o],s=Math.max(15,Math.min(28,z*3)),me=k.id===selTank;
-  if(me){ctx.setLineDash([5,6]);ctx.strokeStyle='rgba(255,255,255,.6)';ctx.lineWidth=1.5;ctx.beginPath();ctx.arc(x,y,Logic.TK.range*z,0,7);ctx.stroke();
-    if(k.path){ctx.beginPath();const i0=Math.floor(k.prog);for(let i=i0;i<k.path.length;i+=2){const c=k.path[i],px=view.x+(c%M.W+.5)*z,py=view.y+(((c/M.W)|0)+.5)*z;(i===i0||jump(c,k.path[Math.max(i0,i-2)]))?ctx.moveTo(px,py):ctx.lineTo(px,py)}ctx.stroke();
-      const e=k.path[k.path.length-1];ctx.setLineDash([]);ctx.strokeStyle='#fff';ctx.lineWidth=2;ctx.beginPath();ctx.arc(view.x+(e%M.W+.5)*z,view.y+(((e/M.W)|0)+.5)*z,6,0,7);ctx.stroke()}ctx.setLineDash([])}
-  if(g.t-k.fire<.35&&k.tgt>=0&&!jump(k.cell,k.tgt)){const tx=view.x+(k.tgt%M.W+.5)*z,ty=view.y+(((k.tgt/M.W)|0)+.5)*z;ctx.strokeStyle='#ffd45c';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(tx,ty);ctx.stroke();
-    ctx.fillStyle='rgba(255,140,40,.8)';ctx.beginPath();ctx.arc(tx,ty,3+Math.random()*4,0,7);ctx.fill()}
-  ctx.save();ctx.translate(x,y);if(left)ctx.scale(-1,1);
-  if(me){ctx.strokeStyle='#fff';ctx.lineWidth=2.5;ctx.beginPath();ctx.ellipse(0,0,s*.85,s*.6,0,0,7);ctx.stroke()}
-  ctx.strokeStyle='rgba(0,0,0,.85)';ctx.lineWidth=1.3;
-  ctx.fillStyle='#2b2f33';ctx.beginPath();ctx.roundRect(-s*.6,s*.05,s*1.2,s*.3,s*.15);ctx.fill();ctx.stroke();// cingoli
-  ctx.fillStyle='#9a9a7a';for(const wx of[-.4,-.13,.13,.4]){ctx.beginPath();ctx.arc(wx*s,s*.2,s*.08,0,7);ctx.fill()}
-  ctx.fillStyle=`rgb(${P.col})`;ctx.beginPath();ctx.roundRect(-s*.5,-s*.2,s*1,s*.28,s*.06);ctx.fill();ctx.stroke();// scafo
-  ctx.beginPath();ctx.roundRect(-s*.25,-s*.42,s*.45,s*.24,s*.08);ctx.fill();ctx.stroke();// torretta
-  ctx.strokeStyle='#2b2f33';ctx.lineWidth=Math.max(2,s*.09);ctx.beginPath();ctx.moveTo(s*.18,-s*.31);ctx.lineTo(s*.72,-s*.36);ctx.stroke();// cannone
-  ctx.restore();
-  if(k.hp<Logic.TK.hp){const bw=s*1.2;ctx.fillStyle='rgba(0,0,0,.6)';ctx.fillRect(x-bw/2,y+s*.48,bw,4);ctx.fillStyle=k.hp>50?'#7cc35a':k.hp>25?'#f0c43c':'#e0533c';ctx.fillRect(x-bw/2,y+s*.48,bw*k.hp/Logic.TK.hp,4)}}
 // binari: traversine tratteggiate e rotaia scura; si disegnano solo le linee visibili
 const jump=(a,b)=>Math.abs(a%M.W-b%M.W)>M.W/2;// due celle vicine ai lati opposti della mappa
 function railLine(path,z,step){ctx.beginPath();let first=true,prev=-1;const pts=[];for(let i=0;i<path.length;i+=step)pts.push(path[i]);if(pts[pts.length-1]!==path[path.length-1])pts.push(path[path.length-1]);
@@ -336,11 +324,19 @@ function drawTrain(tr,z){if(z<1.6)return;const n=tr.path.length,f=Math.min(1,Mat
 function drawCart(cr,z){const n=cr.path.length,f=Math.min(1,Math.max(0,(g.t-cr.start)/(cr.eta-cr.start)))*(n-1),i=Math.min(n-2,Math.floor(f)),u=f-i;
   const a=cr.path[i],b=cr.path[i+1],x0=view.x+(a%M.W+.5)*z,y0=view.y+(((a/M.W)|0)+.5)*z,x1=view.x+(b%M.W+.5)*z,y1=view.y+(((b/M.W)|0)+.5)*z;
   const jw=Math.abs(x1-x0)>innerWidth,x=jw?x0:x0+(x1-x0)*u,y=jw?y0:y0+(y1-y0)*u;if(x<-20||x>innerWidth+20||y<-20||y>innerHeight+20)return;
-  const s=Math.max(9,Math.min(17,z*2.2));ctx.save();ctx.translate(x,y);if(x1<x0)ctx.scale(-1,1);
-  ctx.strokeStyle='rgba(0,0,0,.75)';ctx.lineWidth=1.2;
-  ctx.fillStyle={cibo:'#7cc35a',beni:'#6fb3e0',oro:'#f0c43c'}[cr.kind];ctx.beginPath();ctx.roundRect(-s*.55,-s*.55,s*.8,s*.45,s*.12);ctx.fill();ctx.stroke();
-  ctx.fillStyle=`rgb(${cr.col})`;ctx.fillRect(-s*.6,-s*.1,s*1.15,s*.22);ctx.strokeRect(-s*.6,-s*.1,s*1.15,s*.22);
-  ctx.fillStyle='#1b1b1b';for(const wx of[-s*.35,s*.35]){ctx.beginPath();ctx.arc(wx,s*.2,s*.15,0,7);ctx.fill()}
+  const s=Math.max(10,Math.min(18,z*2.4));ctx.save();ctx.translate(x,y);if(x1<x0)ctx.scale(-1,1);
+  ctx.strokeStyle='rgba(0,0,0,.8)';ctx.lineWidth=1.2;const foreign=g.owner[cr.to]!==cr.o;
+  if(cr.kind==='cibo'){// carro agricolo: cassone verde
+    ctx.fillStyle='#7cc35a';ctx.beginPath();ctx.roundRect(-s*.55,-s*.5,s*.85,s*.42,s*.1);ctx.fill();ctx.stroke();
+    ctx.fillStyle=`rgb(${cr.col})`;ctx.fillRect(-s*.6,-s*.1,s*1.1,s*.2);ctx.strokeRect(-s*.6,-s*.1,s*1.1,s*.2)}
+  else if(cr.kind==='beni'){// camion: cabina e cassone azzurro
+    ctx.fillStyle='#6fb3e0';ctx.fillRect(-s*.62,-s*.55,s*.78,s*.55);ctx.strokeRect(-s*.62,-s*.55,s*.78,s*.55);
+    ctx.fillStyle=`rgb(${cr.col})`;ctx.beginPath();ctx.moveTo(s*.18,0);ctx.lineTo(s*.18,-s*.4);ctx.lineTo(s*.48,-s*.4);ctx.lineTo(s*.62,-s*.18);ctx.lineTo(s*.62,0);ctx.closePath();ctx.fill();ctx.stroke()}
+  else{// furgone portavalori dorato
+    ctx.fillStyle='#f0c43c';ctx.beginPath();ctx.roundRect(-s*.6,-s*.48,s*1.2,s*.48,s*.12);ctx.fill();ctx.stroke();
+    ctx.fillStyle=`rgb(${cr.col})`;ctx.fillRect(s*.2,-s*.4,s*.3,s*.2)}
+  ctx.fillStyle='#1b1b1b';for(const wx of[-s*.35,s*.35]){ctx.beginPath();ctx.arc(wx,s*.12,s*.14,0,7);ctx.fill()}
+  if(foreign){ctx.fillStyle='#fff';ctx.beginPath();ctx.arc(-s*.15,-s*.75,s*.12,0,7);ctx.fill()}// pallino bianco: commercio estero
   ctx.restore()}
 function drawShip(sh,z){const n=sh.path.length,f=Math.min(1,Math.max(0,(g.t-sh.start)/(sh.eta-sh.start)))*(n-1),i=Math.min(n-2,Math.floor(f)),u=f-i;
   const a=sh.path[i],b=sh.path[i+1],x0=view.x+(a%M.W+.5)*z,y0=view.y+(((a/M.W)|0)+.5)*z,x1=view.x+(b%M.W+.5)*z,y1=view.y+(((b/M.W)|0)+.5)*z;
@@ -403,14 +399,12 @@ function tap(x,y){if(!g)return;const mx=Math.floor((x-view.x)/view.z),my=Math.fl
   // cosa c'è sotto il dito: una tua unità o l'icona di un edificio (vince il più vicino)
   let hit=null,hk='',hd=24*24;
   for(const w of g.navy){if(w.o!==0)continue;const[wx,wy]=wPos(w,view.z),d=(wx-x)**2+(wy-y)**2;if(d<hd){hd=d;hit=w;hk='ship'}}
-  for(const k of g.tanks){if(k.o!==0)continue;const[wx,wy]=wPos(k,view.z),d=(wx-x)**2+(wy-y)**2;if(d<hd){hd=d;hit=k;hk='tank'}}
   const ib=iconHit(x,y),bd=ib>=0?(view.x+(ib%M.W+.5)*view.z-x)**2+(view.y+(((ib/M.W)|0)+.5)*view.z-y)**2:1e18;
-  if(hit&&hd<=bd){selShip=hk==='ship'?hit.id:0;selTank=hk==='tank'?hit.id:0;sel=-1;actSig='';sheet();return}
+  if(hit&&hd<=bd){selShip=hit.id;sel=-1;actSig='';sheet();return}
   if(ib<0){// ordine all'unità selezionata, poi la deseleziono così i tocchi successivi tornano normali
     if(selShip&&!M.country[c]){const r=Logic.orderShip(g,selShip,c);toast(r.msg);if(r.ok)selShip=0;actSig='';sheet();return}
-    if(selTank&&M.country[c]){const r=Logic.orderTank(g,selTank,c);toast(r.msg);if(r.ok)selTank=0;actSig='';sheet();return}
-    if(selTank&&!M.country[c]){toast('I carri vanno sulla terraferma');return}}
-  selShip=0;selTank=0;
+  }
+  selShip=0;
   if(ib>=0){sel=ib;actSig='';sheet();return}
   if(!M.country[c]){sel=-1;sheet();toast('Quello è mare: tocca una terra');return}
   sel=c;actSig='';sheet()}
@@ -424,26 +418,27 @@ function attack(c){const t=g.owner[c],f=+$('pct').value/100;
 // pannello azioni in basso: cambia in base a cosa hai toccato
 function sheet(){const A=$('act');let h;
   const ship=selShip&&g?g.navy.find(w=>w.id===selShip):null;if(selShip&&!ship)selShip=0;
-  if(g&&railFrom>=0){h=railPlan?`<div class="sh-h"><b>Nuova ferrovia</b></div><p class="hint">${railPlan.path.length} tratti di binario · i tratti già esistenti non si pagano. I treni porteranno oro, cibo e beni tra gli edifici collegati, e i carri armati sui binari vanno 3 volte più veloci.</p>`+
+  if(g&&railFrom>=0){h=railPlan?`<div class="sh-h"><b>Nuova ferrovia</b></div><p class="hint">${railPlan.path.length} tratti di binario · i tratti già esistenti non si pagano. I treni porteranno oro, cibo e beni tra gli edifici collegati, Se il nemico taglia la linea i treni si fermano.</p>`+
       `<div class="acts"><button data-a="railno">Annulla</button><button class="pri" data-a="railok" ${g.players[0].gold<railPlan.cost?'disabled':''}>Costruisci · ${fmt(railPlan.cost)} oro<small>${g.players[0].gold<railPlan.cost?'oro insufficiente':'oro disponibile: '+fmt(g.players[0].gold)}</small></button></div>`
     :`<div class="sh-h"><b>Ferrovia: scegli la destinazione</b><button data-a="railno">Annulla</button></div><p class="hint">Tocca un altro tuo edificio da collegare (città, capitale, fattoria, fabbrica o porto). La linea passa sul tuo territorio; montagne e colline costano di più.</p>`;
     if(h!==actSig){actSig=h;$('act').innerHTML=h}return}
-  const tank=selTank&&g?g.tanks.find(k=>k.id===selTank):null;if(selTank&&!tank)selTank=0;
-  if(tank){h=`<div class="sh-h"><b>Carro armato</b><button data-a="close">Chiudi</button></div><p class="hint">Corazza ${Math.round(tank.hp)}% · ${tank.path?'in marcia':'fermo'} · tocca una terra per mandarlo lì. Se attraversa terre libere o nemiche le conquista con le tue truppe (${fmt(g.players[0].troops)}). Combatte i carri nemici vicini.</p>`+
-    `<div class="acts"><button data-a="stop">Ferma<small>resta dove si trova</small></button><button data-a="close">Deseleziona<small>torna ai comandi normali</small></button></div>`}
-  else if(ship){h=`<div class="sh-h"><b>Nave da guerra</b><button data-a="close">Chiudi</button></div><p class="hint">Scafo ${Math.round(ship.hp)}% · ${ship.path?'in navigazione':'ferma'} · tocca il mare per spostarla. Spara da sola a navi e barche di chi non è tuo alleato o partner.</p>`+
+  if(ship){h=`<div class="sh-h"><b>Nave da guerra</b><button data-a="close">Chiudi</button></div><p class="hint">Scafo ${Math.round(ship.hp)}% · ${ship.path?'in navigazione':'ferma'} · tocca il mare per spostarla. Spara da sola a navi e barche di chi non è tuo alleato o partner.</p>`+
     `<div class="acts"><button data-a="home">Torna al porto<small>si ripara lontano dagli scontri</small></button><button data-a="close">Deseleziona<small>torna ai comandi normali</small></button></div>`}
-  else if(!g||sel<0||g.phase!=='play'){h='<div class="sh-h"><p class="hint" style="flex:1">Tocca la mappa per attaccare, allearti o costruire.</p><button data-a="mkt">Mercato</button></div>'}
+  else if(!g||sel<0||g.phase!=='play'){const H=g&&g.players[0],w=g?Logic.ecoWin(g):0;
+    h='<div class="sh-h"><p class="hint" style="flex:1">'+(H&&g.phase==='play'?`Entrate <b>${fmt(Math.max(0,H.inc.g))}</b> su ${fmt(w)} oro/s per la vittoria economica${H.ecoT?' · mantienile ancora '+(60-H.ecoT)+' s':''}`:'Tocca la mappa per attaccare, allearti o costruire.')+'</p><button data-a="rec">Arruola</button><button data-a="mkt">Mercato</button></div>'}
   else{const c=sel,o=g.owner[c],cn=M.names[M.country[c]-1],H=g.players[0];
     const head=(t,i)=>`<div class="sh-h"><b>${esc(t)}</b><button data-a="close">Chiudi</button></div>`+(i?`<p class="hint">${esc(i[0].toUpperCase()+i.slice(1))}</p>`:'');
     if(o===0){const b=g.bld.get(c);
-      const railBtn=`<button data-a="rail">Ferrovia da qui<small>collega un altro tuo edificio</small></button>`;
-      if(b==='porto'){const n=Logic.wsCount(g,0),cap=Logic.wsCap(H),wc=Logic.wsCost(g,H),e=n>=cap?'Limite di '+cap+' navi: costruisci altri porti':H.gold<wc?'Oro insufficiente ('+wc+')':'';
-        h=head('Porto · '+cn,'Navi da guerra: '+n+' di '+cap+' · mantenimento '+Logic.WS.upkeep+' oro/s ciascuna')+`<div class="acts"><button class="pri" data-a="ws" ${e?'disabled':''}>Vara nave · ${fmt(wc)}<small>${esc(e||'difende le coste, affonda navi e sbarchi')}</small></button>${railBtn}</div>`}
-      else if(b==='citta'||b==='capitale'){const n=Logic.tkCount(g,0),cap=Logic.tkCap(H),tc=Logic.tkCost(g,H),e=n>=cap?'Limite di '+cap+' carri: costruisci altre città':H.gold<tc?'Oro insufficiente ('+tc+')':H.troops<Logic.TK.troops*1.2?'Servono più truppe':'';
-        h=head(Logic.B[b].n+' · '+cn,Logic.B[b].d+' · carri: '+n+' di '+cap)+`<div class="acts"><button class="pri" data-a="tk" ${e?'disabled':''}>Arruola carro · ${fmt(tc)}<small>${esc(e||'usa '+fmt(Logic.TK.troops)+' truppe · 2 oro/s')}</small></button>${railBtn}</div>`}
-      else if(b==='forte')h=head('Forte · '+cn,Logic.B.forte.d+'. Il cerchio mostra l\'area protetta.');
-      else if(b)h=head(Logic.B[b].n+' · '+cn,Logic.B[b].d)+(Logic.STATION(b)?`<div class="acts">${railBtn.replace('<button','<button class="wide"')}</div>`:'');
+      if(b){const L=Logic.lvl(g,c),uc=Logic.upCost(g,c),t=M.ter[c];
+        const prod={citta:`+${12*L} oro/s · +${8*L}% truppe massime · più crescita`,capitale:`+${20*L} oro/s · +${20*L}% truppe massime · difesa ×1,5 intorno`,
+          fattoria:`+${Math.round(25*L*Logic.FARM_T[t])} cibo/s (${Logic.TER_NAME[t]}: resa ×${String(Logic.FARM_T[t]).replace('.',',')})`,fabbrica:`+${14*L} beni/s · +${4*L} oro/s`,
+          miniera:`+${Math.round(15*L*(Logic.MINE_T[t]||1))} oro/s (${Logic.TER_NAME[t]})`,porto:'Navi mercantili verso i porti tuoi e dei partner',forte:Logic.B.forte.d+'. Il cerchio mostra l\'area protetta'}[b];
+        let btns='';
+        if(b==='porto'){const n=Logic.wsCount(g,0),cap=Logic.wsCap(H),wc=Logic.wsCost(g,H),e=n>=cap?'Limite di '+cap+' navi: costruisci altri porti':H.gold<wc?'Oro insufficiente ('+wc+')':'';
+          btns+=`<button data-a="ws" ${e?'disabled':''}>Vara nave · ${fmt(wc)}<small>${esc(e||'navi: '+n+' di '+cap+' · 2 oro/s')}</small></button>`}
+        if(b!=='forte'&&L<3)btns+=`<button class="pri" data-a="up" ${H.gold<uc?'disabled':''}>Migliora al livello ${L+1} · ${fmt(uc)}<small>${H.gold<uc?'oro insufficiente':'produce '+(L+1)+' volte il livello 1'}</small></button>`;
+        if(Logic.STATION(b))btns+=`<button data-a="rail">Ferrovia da qui<small>collega un altro tuo edificio</small></button>`;
+        h=head(Logic.B[b].n+(b!=='forte'?' · livello '+L+(L>=3?' (massimo)':''):'')+' · '+cn,prod)+(btns?`<div class="acts">${btns}</div>`:'')}
       else h=head('Costruisci qui · '+cn,'Oro: '+fmt(H.gold))+'<div class="acts">'+Logic.TYPES.map(t=>{const e=Logic.canBuild(g,0,c,t);
         return`<button data-a="b:${t}" ${e?'disabled':''}>${Logic.B[t].n} · ${fmt(Logic.cost(H,t))}<small>${esc(e||Logic.B[t].d)}</small></button>`}).join('')+'</div>'}
     else if(o<0){const sea=!Logic.reachable(g,0,c);h=head(cn+' · terra libera',({1:'Montagna: costa 2,5 volte di più e si conquista piano',2:'Fiume: costa quasi il doppio da attraversare',4:'Collina: costa il 40% in più',5:'Vetta o ghiacciaio: costa il triplo e si conquista molto piano',6:'Deserto'})[M.ter[c]]||'Pianura')+`<div class="acts"><button class="pri wide" data-a="atk">${sea?'Sbarca qui':'Espanditi'} con il ${$('pct').value}%<small>${fmt(H.troops*$('pct').value/100)} truppe</small></button></div>`}
@@ -460,12 +455,12 @@ function sheet(){const A=$('act');let h;
       actSig=h;return}}
   actSig=h;A.innerHTML=h}
 $('act').addEventListener('click',e=>{const b=e.target.closest('button');if(!b||!g)return;const a=b.dataset.a,c=sel;
-  if(a==='close'){sel=-1;selShip=0;selTank=0;sheet();return}
+  if(a==='close'){sel=-1;selShip=0;sheet();return}
   if(a==='rail'){railFrom=c;railPlan=null;sel=-1;toast('Tocca l\'edificio da collegare');actSig='';sheet();return}
   if(a==='railno'){railFrom=-1;railPlan=null;actSig='';sheet();return}
   if(a==='railok'&&railPlan){const r=Logic.buildRail(g,0,railPlan.a,railPlan.b);toast(r.msg);if(r.ok){railFrom=-1;railPlan=null}actSig='';sheet();return}
-  if(a==='tk'){const r=Logic.buyTank(g,0,c);toast(r.ok?r.msg+': toccalo e poi tocca dove mandarlo':r.msg);if(r.ok){selTank=r.tank.id;sel=-1}}
-  if(a==='stop'){const k=g.tanks.find(x=>x.id===selTank);if(k){k.path=null;toast('Carro fermo')}}
+  if(a==='up'){const r=Logic.upgrade(g,0,c);toast(r.msg)}
+  if(a==='rec'){const n=Math.min(Logic.maxT(g.players[0])*.1,Logic.recruitMax(g,0));const r=Logic.recruit(g,0,n);toast(r.ok?r.msg+' per '+fmt(Math.ceil(r.n*Logic.RECRUIT.gold))+' oro e '+fmt(Math.ceil(r.n*Logic.RECRUIT.goods))+' beni':r.msg)}
   if(a==='ws'){const r=Logic.buyWarship(g,0,c);toast(r.msg);if(r.ok){selShip=r.ship.id;sel=-1}}
   if(a==='home'){const w=g.navy.find(x=>x.id===selShip);if(w){let best=-1,bd=1e18;for(const[pc,t]of g.bld){if(t!=='porto'||g.owner[pc]!==0)continue;const d=(pc%M.W-w.cell%M.W)**2+(((pc/M.W)|0)-((w.cell/M.W)|0))**2;if(d<bd){bd=d;best=pc}}
     if(best<0)toast('Non hai porti');else{let wc=-1;for(let k=0;k<4;k++){const n=M.nb[best*4+k];if(n>=0&&!M.country[n]){wc=n;break}}toast(Logic.orderShip(g,selShip,wc).msg)}}}
@@ -478,13 +473,13 @@ $('act').addEventListener('click',e=>{const b=e.target.closest('button');if(!b||
   else if(a.startsWith('b:')){const r=Logic.build(g,0,c,a.slice(2));toast(r.msg);if(r.ok)sel=-1}
   actSig='';sheet()});
 function bars(){const pl=g&&g.phase==='play';$('barPlay').classList.toggle('on',!!pl);$('barSpawn').classList.toggle('on',!!g&&g.phase==='spawn');$('hud').hidden=!pl;if(!pl)$('lb').classList.remove('on')}
-function newGame(){offerPaused=false;selShip=0;selTank=0;railFrom=-1;railPlan=null;userPaused=false;sel=-1;lag=0;pickCv=null;curOffer=null;$('offer').innerHTML='';$('notes').innerHTML='';store.set('fm_set',JSON.stringify(set));M=Logic.makeMap(MAP,set.region);g=Logic.newGame(M,{...set});
+function newGame(){offerPaused=false;selShip=0;railFrom=-1;railPlan=null;userPaused=false;sel=-1;lag=0;pickCv=null;curOffer=null;$('offer').innerHTML='';$('notes').innerHTML='';store.set('fm_set',JSON.stringify(set));M=Logic.makeMap(MAP,set.region);g=Logic.newGame(M,{...set});
   initCanvas();fitView();pick=-1;endShown=false;speed=1;$('bSp').textContent='1×';$('go').disabled=true;
   $('pickTxt').textContent=set.start==='stato'?'Tocca lo stato da cui vuoi partire':'Tocca la mappa per scegliere dove iniziare';show(null);bars()}
 $('go').onclick=()=>{if(pick<0)return;Logic.start(g,pick);const h=g.players[0];centerOn(h.cx,h.cy,Math.max(view.z,7));show(null);bars();save('fm_auto');
   sel=-1;sheet();toast('Espanditi nelle terre libere e costruisci sul tuo territorio')};
 function save(k){if(!g||g.phase!=='play')return false;return store.set(k,Logic.save(g))}
-function loadKey(k){const s=store.get(k);if(!s)return;offerPaused=false;selShip=0;selTank=0;railFrom=-1;railPlan=null;userPaused=false;lag=0;curOffer=null;$('offer').innerHTML='';$('notes').innerHTML='';try{g=Logic.load(MAP,s);M=g.M;set={...set,...g.set}}catch(e){toast(e.message==='vecchio'?'Salvataggio di una versione precedente: non compatibile':'Salvataggio non leggibile');return}
+function loadKey(k){const s=store.get(k);if(!s)return;offerPaused=false;selShip=0;railFrom=-1;railPlan=null;userPaused=false;lag=0;curOffer=null;$('offer').innerHTML='';$('notes').innerHTML='';try{g=Logic.load(MAP,s);M=g.M;set={...set,...g.set}}catch(e){toast(e.message==='vecchio'?'Salvataggio di una versione precedente: non compatibile':'Salvataggio non leggibile');return}
   initCanvas();const h=g.players[0];view.z=Math.max(innerWidth/bw(),innerHeight/bh(),6);centerOn(h.cx,h.cy);endShown=!!g.over;speed=1;$('bSp').textContent='1×';sel=-1;sheet();show(null);bars();toast('Partita caricata')}
 function meta(k){const s=store.get(k);if(!s)return null;try{const d=JSON.parse(s),h=d.players[0];
   return h.name.replace(/^Tu \(|\)$/g,'')+' · '+clock(d.t)+' · '+new Date(d.date).toLocaleString('it-IT',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})+(d.over?' · finita':'')}catch(e){return null}}
@@ -517,8 +512,11 @@ function fillMarket(){const h=g.players[0],P=Logic.PRICE,inc=g.tradeLog.reduce((
   const row=(w,lab,st)=>`<div class="mk"><div><b>${lab}</b><small>compri a ${P[w].buy} · vendi a ${P[w].sell} oro</small></div>
     <button data-m="${w}:100">Compra 100</button><button data-m="${w}:-100" ${st<100?'disabled':''}>Vendi 100</button></div>`;
   $('mkRows').innerHTML=row('cibo','Cibo',h.food)+row('beni','Beni',h.goods);
+  const R=Logic.RECRUIT,mx=Logic.maxT(h);$('mkArmy').innerHTML=[.1,.25].map(f=>{const n=Math.round(mx*f),ok=n<=Logic.recruitMax(g,0);
+    return`<div class="mk"><div><b>Arruola ${fmt(n)} soldati</b><small>${fmt(Math.ceil(n*R.gold))} oro e ${fmt(Math.ceil(n*R.goods))} beni (i beni servono per l'equipaggiamento)</small></div><button data-r="${n}" ${ok?'':'disabled'}>Arruola</button><span></span></div>`}).join('');
   const ps=g.players.filter(p=>!p.human&&p.alive&&Logic.isPartner(g,0,p.id)).map(p=>p.name+(Logic.isAlly(g,0,p.id)?' (alleato)':' (accordo)'));
   $('mkPartners').textContent=ps.length?ps.join(', '):'Nessuno: per ora commerci solo tra i tuoi porti e le tue città.'}
+$('mkArmy').addEventListener('click',e=>{const b=e.target.closest('button');if(!b||!g)return;toast(Logic.recruit(g,0,+b.dataset.r).msg);fillMarket()});
 $('mkRows').addEventListener('click',e=>{const b=e.target.closest('button');if(!b||!g)return;const[w,q]=b.dataset.m.split(':');toast(Logic.market(g,0,w,+q).msg);fillMarket()});
 $('mkClose').onclick=()=>show(null);
 // ---- avvisi di eventi e proposte dei bot ----
@@ -541,14 +539,14 @@ function hud(){if(!g||g.phase!=='play')return;const h=g.players[0];
   $('sTi').lastChild.textContent=g.players.filter(p=>p.alive).length+' imperi';
   const sg=v=>Math.abs(v)<.5?'±0':(v<0?'−':'+')+fmt(Math.abs(v)),cl=v=>v<=-.5?' class="neg"':'';
   $('res').innerHTML=`<span>Oro <b>${fmt(h.gold)}</b> <i>${sg(h.inc.g)}</i></span><span>Cibo <b>${fmt(h.food)}</b> <i${cl(h.inc.f)}>${sg(h.inc.f)}</i></span><span>Beni <b>${fmt(h.goods)}</b> <i${cl(h.inc.b)}>${sg(h.inc.b)}</i></span>`;
-  if(sel>=0||selShip||selTank||railFrom>=0)sheet();renderOffer();
+  sheet();renderOffer();
   if($('lb').classList.contains('on')){const al=g.players.filter(p=>p.alive).sort((a,b)=>b.cells-a.cells),top=al.slice(0,6);if(!top.includes(h)&&h.alive)top.push(h);
     $('lb').innerHTML='';for(const p of top){const r=document.createElement('div'),n=document.createElement('b'),d=document.createElement('span'),v=document.createElement('span');
-      d.className='dot';d.style.background=`rgb(${p.col})`;n.textContent=(al.indexOf(p)+1)+'. '+p.name+(p.human?'':Logic.isAlly(g,0,p.id)?' · alleato':Logic.isPartner(g,0,p.id)?' · accordo':'');n.prepend(d);v.textContent=(p.cells/M.land*100).toFixed(1)+'%';r.append(n,v);$('lb').appendChild(r)}}}
+      d.className='dot';d.style.background=`rgb(${p.col})`;n.textContent=(al.indexOf(p)+1)+'. '+p.name+(p.human?'':Logic.isAlly(g,0,p.id)?' · alleato':Logic.isPartner(g,0,p.id)?' · accordo':'');n.prepend(d);v.textContent=(p.cells/M.land*100).toFixed(1)+'% · +'+fmt(Math.max(0,p.inc.g));r.append(n,v);$('lb').appendChild(r)}}}
 function showEnd(){endShown=true;save('fm_auto');const h=g.players[0],win=g.over==='vittoria';$('eT').textContent=win?'Vittoria':'Sconfitta';
-  const nb=h.nb,blds=nb.citta+nb.fattoria+nb.fabbrica+nb.porto;
-  $('eP').textContent=(win?`Hai conquistato il ${(h.cells/M.land*100).toFixed(0)}% delle terre in ${clock(g.t)}.`:`Il tuo impero è caduto dopo ${clock(g.t)}. Riprova con un'altra partenza o un'altra difficoltà.`)+
-    ` Edifici: ${blds} · navi da guerra: ${Logic.wsCount(g,0)} · alleati: ${Logic.allyCount(g,0)}.`;$('eCont').hidden=!win;show('ovEnd')}
+  const nb=h.nb,blds=Object.values(nb).reduce((a,b)=>a+b,0);
+  $('eP').textContent=(win?(g.winKind==='economica'?`Vittoria economica: hai tenuto ${fmt(Logic.ecoWin(g))} oro al secondo per un minuto, dopo ${clock(g.t)}.`:`Hai conquistato il ${(h.cells/M.land*100).toFixed(0)}% delle terre in ${clock(g.t)}.`):`Il tuo impero è caduto dopo ${clock(g.t)}. Riprova con un'altra partenza o un'altra difficoltà.`)+
+    ` Edifici: ${blds} · entrate: ${fmt(h.inc.g)} oro/s · navi da guerra: ${Logic.wsCount(g,0)} · alleati: ${Logic.allyCount(g,0)}.`;$('eCont').hidden=!win;show('ovEnd')}
 let last=performance.now(),hT=0,aT=0,lag=0,lastFlush=0;
 function loop(now){const dt=Math.min(.25,(now-last)/1000);last=now;
   if(g){if(!paused&&g.phase==='play'&&!g.over){lag=Math.min(lag+dt*speed,1.5);const t0=performance.now();

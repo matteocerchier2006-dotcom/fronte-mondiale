@@ -22,12 +22,15 @@ async def main():
         # 2) tocco sull'icona ma fuori dalla casella: deve aprire la capitale
         await pg.mouse.click(cap[0]+7,cap[1]-7);await pg.wait_for_timeout(200)
         t2=await ev("document.querySelector('#act .sh-h b')?.textContent");print('2) tocco sul bordo icona:',t2)
-        # 3) carro: arruola, ordina, poi tocca la capitale -> deve aprire la capitale, non rimandare il carro
-        await pg.click('#act button[data-a="tk"]');await pg.wait_for_timeout(200)
-        await pg.mouse.click(cap[0]+60,cap[1]+40);await pg.wait_for_timeout(200)
-        print('3a) ordine al carro:',await pg.inner_text('#toast'))
+        # 3) arruola dal pannello in basso, poi la capitale si apre ancora toccandola
+        await ev("(()=>{const h=__fm.g().players[0];h.goods=5000;h.troops=1000})()")
+        await pg.click('#act button[data-a="close"]');await pg.wait_for_timeout(200)
+        t0=await ev("__fm.g().players[0].troops");await pg.click('#act button[data-a="rec"]');await pg.wait_for_timeout(200)
+        print('3a) arruola aumenta le truppe:',await ev("__fm.g().players[0].troops")>t0)
         await pg.mouse.click(cap[0],cap[1]);await pg.wait_for_timeout(200)
         print('3b) poi tocco la capitale:',await ev("document.querySelector('#act .sh-h b')?.textContent"))
+        await pg.click('#act button[data-a="up"]');await pg.wait_for_timeout(200)
+        print('3c) migliora la capitale:',await ev("document.querySelector('#act .sh-h b')?.textContent"))
         # 4) proposta: pausa automatica e ripartenza dopo la risposta
         await ev("(()=>{const g=__fm.g();g.offer={type:'accordo',from:1,until:g.t+30,text:'prova'}})()");await pg.wait_for_timeout(500)
         t0=await ev("__fm.g().t");await pg.wait_for_timeout(1000);t1=await ev("__fm.g().t")
